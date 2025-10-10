@@ -1,20 +1,19 @@
-name: Deploy to github pages
+name: Deploy to GitHub Pages
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
-    types:
-      - closed
+    types: [closed]
 
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
 
 jobs:
-  build:
+  # Build and deploy job
+  deploy:
     if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.merged == true)
     runs-on: ubuntu-latest
     environment:
@@ -22,52 +21,46 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
-      - name: Checkout code
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: './the-a11ys/package-lock.json'
 
-      - name: Install dependencies from JFrog
+      - name: Install dependencies
         env:
-            "npm_config_registry": "https://tr1.jfrog.io/artifactory/api/npm/npm/"
-            "npm_config_//tr1.jfrog.io/artifactory/api/npm/npm/:_authToken": ${{ secrets.JFROG_AUTH_TOKEN }}
-            "npm_config_//tr1.jfrog.io/artifactory/api/npm/npm/:always-auth": "true"
+          npm_config_registry: "https://tr1.jfrog.io/artifactory/api/npm/npm/"
+          npm_config_//tr1.jfrog.io/artifactory/api/npm/npm/:_authToken: ${{ secrets.JFROG_AUTH_TOKEN }}
+          npm_config_//tr1.jfrog.io/artifactory/api/npm/npm/:always-auth: "true"
         run: npm ci
         working-directory: ./the-a11ys
 
-      - name: Install Angular CLI
-        run: npm install -g @angular/cli
-        working-directory: ./the-a11ys
-
-      - name: Build Angular project
-        run: ng build --configuration production
-        working-directory: ./the-a11ys
-
-      - name: Copy browser files to docs
+      - name: Build Angular application
         run: |
+          npm install -g @angular/cli
+          ng build --configuration production
+        working-directory: ./the-a11ys
+
+      - name: Prepare GitHub Pages deployment
+        run: |
+          # Copy built files to docs directory
           rm -rf ./the-a11ys/docs
           cp -r ./the-a11ys/dist/the-a11ys/browser ./the-a11ys/docs
+          
+          # Disable Jekyll processing
+          touch ./the-a11ys/docs/.nojekyll
+          
+          # Create 404.html for SPA routing support
+          cp ./the-a11ys/docs/index.html ./the-a11ys/docs/404.html
 
-      - name: Disable Jekyll
-        run: touch ./the-a11ys/docs/.nojekyll
-
-      - name: Create 404.html for SPA routing
-        run: cp ./the-a11ys/docs/index.html ./the-a11ys/docs/404.html
-
-      - name: Debug - List generated files
-        run: |
-          echo "Files in docs directory:"
-          ls -la ./the-a11ys/docs/
-          echo "Index.html exists:"
-          test -f ./the-a11ys/docs/index.html && echo "✅ YES" || echo "❌ NO"
-
-      - name: Setup Pages
+      - name: Setup GitHub Pages
         uses: actions/configure-pages@v4
 
-      - name: Upload artifact
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./the-a11ys/docs
@@ -76,24 +69,23 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
 
-
-
-  delete-branch:
+  # Cleanup job for merged PRs
+  cleanup:
     if: github.event_name == 'pull_request' && github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     steps:
-      - name: Delete branch after PR merge (except main, master, gh-pages)
+      - name: Delete merged branch
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BRANCH: ${{ github.event.pull_request.head.ref }}
-          REPO: ${{ github.repository }}
         run: |
+          # Only delete feature branches, preserve main branches
           if [[ "$BRANCH" != "main" && "$BRANCH" != "master" && "$BRANCH" != "gh-pages" ]]; then
-            echo "Deleting branch $BRANCH from $REPO"
+            echo "Deleting merged branch: $BRANCH"
             curl -s -X DELETE \
               -H "Authorization: token $GITHUB_TOKEN" \
               -H "Accept: application/vnd.github.v3+json" \
-              https://api.github.com/repos/$REPO/git/refs/heads/$BRANCH
+              "https://api.github.com/repos/${{ github.repository }}/git/refs/heads/$BRANCH"
           else
-            echo "Not deleting protected branch: $BRANCH"
+            echo "Skipping deletion of protected branch: $BRANCH"
           fi
