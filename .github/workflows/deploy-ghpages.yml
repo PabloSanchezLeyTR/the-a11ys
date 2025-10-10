@@ -43,6 +43,9 @@ jobs:
         run: ng build --output-path docs/browser --base-href /the-a11ys/
         working-directory: ./the-a11ys
 
+      - name: Disable Jekyll
+        run: touch ./the-a11ys/docs/browser/.nojekyll
+
 
       - name: Deploy to GitHub Pages
         if: github.ref == 'refs/heads/main' && success()
@@ -52,6 +55,7 @@ jobs:
             publish_dir: ./the-a11ys/docs/browser
             publish_branch: gh-pages
             force_orphan: true
+            enable_jekyll: false
 
 
 
