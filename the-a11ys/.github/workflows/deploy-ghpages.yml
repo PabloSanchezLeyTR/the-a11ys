@@ -1,14 +1,9 @@
 name: CI Install JFrog & Agora Packages Without .npmrc
 
 on:
-  push:
+  pull_request:
     branches:
       - main
-  pull_request:
-    types:
-      - closed
-  workflow_dispatch:
-    # Allows manual triggering of the workflow
 
 permissions:
   contents: write
