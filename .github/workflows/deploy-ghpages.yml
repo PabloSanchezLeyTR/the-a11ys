@@ -38,7 +38,7 @@ jobs:
         working-directory: ./the-a11ys
 
       - name: Build Angular project
-        run: ng build --output-path docs/browser --base-href /the-a11ys/ --verbose
+        run: ng build --output-path docs/browser --base-href /the-a11ys/
         working-directory: ./the-a11ys
 
 
