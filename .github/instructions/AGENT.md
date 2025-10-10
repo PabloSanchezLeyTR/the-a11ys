@@ -11,7 +11,7 @@ This file provides AI agents (such as GitHub Copilot Chat, Copilot Code Review, 
 This repository, **The-A11Ys Repository**, serves as a frontend module within the Sandbox platform. It is a large-scale JavaScript monorepo that supports multiple legal products through a shared platform codebase and product-specific implementations.
 
 **The-A11Ys Repository** is a module responsible for the frontend in Sandbox
-It is large-scale JavaScript monorepo that serves multiple legal products with the shared Platform codebase and product-specific implementations.
+It is a large-scale JavaScript monorepo that serves multiple legal products with the shared Platform codebase and product-specific implementations.
 
 ## Development Workflow
 
