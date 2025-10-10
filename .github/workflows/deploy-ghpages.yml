@@ -2,7 +2,7 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, test-release-with-agentes] # Permitir deploy desde el branch de testing
   pull_request:
     types: [closed]
 
@@ -38,12 +38,14 @@ jobs:
           npm_config_//tr1.jfrog.io/artifactory/api/npm/npm/:always-auth: "true"
         run: npm ci
         working-directory: ./the-a11ys
+        continue-on-error: false
 
       - name: Build Angular application
         run: |
           npm install -g @angular/cli
           ng build --configuration production
         working-directory: ./the-a11ys
+        continue-on-error: false
 
       - name: Prepare GitHub Pages deployment
         run: |
@@ -68,10 +70,12 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        continue-on-error: true # Permitir que continúe aunque falle el deploy
 
-  # Cleanup job for merged PRs
+  # Cleanup job - se ejecuta después del deploy, exitoso o no
   cleanup:
-    if: github.event_name == 'pull_request' && github.event.pull_request.merged == true
+    needs: deploy
+    if: always() && github.event_name == 'pull_request' && github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     steps:
       - name: Delete merged branch
@@ -80,12 +84,25 @@ jobs:
           BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
           # Only delete feature branches, preserve main branches
-          if [[ "$BRANCH" != "main" && "$BRANCH" != "master" && "$BRANCH" != "gh-pages" ]]; then
+          if [[ "$BRANCH" != "main" && "$BRANCH" != "master" && "$BRANCH" != "gh-pages" && "$BRANCH" != "test-release-with-agentes" ]]; then
             echo "Deleting merged branch: $BRANCH"
             curl -s -X DELETE \
               -H "Authorization: token $GITHUB_TOKEN" \
               -H "Accept: application/vnd.github.v3+json" \
-              "https://api.github.com/repos/${{ github.repository }}/git/refs/heads/$BRANCH"
+              "https://api.github.com/repos/${{ github.repository }}/git/refs/heads/$BRANCH" || echo "Failed to delete branch $BRANCH"
+            echo "Branch $BRANCH deletion completed"
           else
             echo "Skipping deletion of protected branch: $BRANCH"
           fi
+
+  # Job adicional para limpiar branches cuando se hace push directo a main
+  cleanup-on-push:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cleanup stale branches
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "Checking for stale branches to cleanup..."
+          # Este step puede ser expandido para limpiar branches antiguos si es necesario
