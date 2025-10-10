@@ -49,6 +49,16 @@ jobs:
       - name: Disable Jekyll
         run: touch ./the-a11ys/docs/.nojekyll
 
+      - name: Create 404.html for SPA routing
+        run: cp ./the-a11ys/docs/index.html ./the-a11ys/docs/404.html
+
+      - name: Debug - List generated files
+        run: |
+          echo "Files in docs directory:"
+          ls -la ./the-a11ys/docs/
+          echo "Index.html exists:"
+          test -f ./the-a11ys/docs/index.html && echo "✅ YES" || echo "❌ NO"
+
       - name: Setup Pages
         uses: actions/configure-pages@v4
 
