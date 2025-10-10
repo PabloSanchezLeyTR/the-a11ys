@@ -37,6 +37,7 @@
           },
           "configurations": {
             "production": {
+              "baseHref": "/the-a11ys/",
               "budgets": [
                 {
                   "type": "initial",
