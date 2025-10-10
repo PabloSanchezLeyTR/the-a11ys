@@ -167,6 +167,80 @@
     fill: var(--gray-900);
   }
 
+  .contrast-violation-example {
+    margin: 2rem 0;
+    padding: 1rem;
+    border-radius: 8px;
+  }
+
+  .low-contrast-text {
+    background-color: #ffffff;
+    color: #cccccc;
+    padding: 10px;
+    margin: 5px 0;
+  }
+
+  .barely-visible-text {
+    background-color: #f5f5f5;
+    color: #d0d0d0;
+    padding: 10px;
+    margin: 5px 0;
+  }
+
+  .yellow-on-orange {
+    background-color: #ffa500;
+    color: #ffff00;
+    padding: 10px;
+    margin: 5px 0;
+    font-weight: bold;
+  }
+
+  .light-gray-on-white {
+    background-color: #ffffff;
+    color: #999999;
+    padding: 10px;
+    margin: 5px 0;
+  }
+
+  .warning-button {
+    background-color: #ff6b6b;
+    color: #ffcccc;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 4px;
+    margin: 5px;
+  }
+
+  .header-poor {
+    background-color: #f8f8f8;
+    color: #e0e0e0;
+    padding: 15px;
+  }
+
+  .nav-invisible {
+    background-color: #ffffff;
+    color: #f0f0f0;
+    padding: 8px;
+  }
+
+  .btn-unreadable {
+    background-color: #ffee00;
+    color: #ffffff;
+    border: none;
+    padding: 10px 20px;
+  }
+
+  .text-ghost {
+    background-color: #fafafa;
+    color: #f5f5f5;
+    padding: 12px;
+  }
+
+  .link-invisible {
+    color: #dddddd;
+    background-color: #ffffff;
+  }
+
   @media screen and (max-width: 650px) {
     .content {
       flex-direction: column;
@@ -231,7 +305,7 @@
         </defs>
       </svg>
       <h1>Hello, {{ title() }}</h1>
-      <p>Congratulations! Your app is running. 🎉</p>
+      <p>Congratulations! Your app is running up. 🎉</p>
     </div>
     <div class="divider" role="separator" aria-label="Divider"></div>
     <div class="right-side">
@@ -327,6 +401,56 @@
         </a>
       </div>
     </div>
+  </div>
+
+  <!-- ⚠️ ACCESSIBILITY TEST SECTION: Examples of poor color contrast -->
+  <div class="contrast-violation-example">
+    <h2 style="color: var(--gray-900); margin-bottom: 1rem;">🚨 Accessibility Issues Examples</h2>
+    <p style="color: var(--gray-700); margin-bottom: 1rem;">
+      The following elements demonstrate color contrast violations that fail WCAG 2.1 AA standards:
+    </p>
+
+    <div class="low-contrast-text">
+      This light gray text on white background is barely readable
+    </div>
+
+    <div class="barely-visible-text">
+      This text is almost invisible due to poor contrast
+    </div>
+
+    <div class="yellow-on-orange">
+      Yellow text on orange background - severe accessibility violation
+    </div>
+
+    <div class="light-gray-on-white">
+      Medium gray text that doesn't meet minimum contrast requirements
+    </div>
+
+    <button class="warning-button">
+      Poorly contrasted button
+    </button>
+
+    <div class="header-poor">
+      Header with poor contrast ratio
+    </div>
+
+    <div class="nav-invisible">
+      Navigation text that's almost invisible
+    </div>
+
+    <button class="btn-unreadable">
+      Unreadable button
+    </button>
+
+    <div class="text-ghost">
+      Ghost text that disappears
+    </div>
+
+    <a href="#" class="link-invisible">Invisible link text</a>
+
+    <p style="color: var(--gray-700); margin-top: 1rem; font-size: 0.875rem;">
+      These examples should be detected by accessibility tools and fail WCAG 2.1 AA compliance checks.
+    </p>
   </div>
 </main>
 
