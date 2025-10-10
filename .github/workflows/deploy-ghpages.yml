@@ -2,17 +2,17 @@ name: Build and Deploy to GitHub Pages
 
 on:
   push:
-    branches: main # Solo deploiar cuando llega código a main
+    branches: main # Only deploy when code reaches main
   pull_request:
-    types: [closed] # Ejecutar cuando se cierra un PR (merge o close)
+    types: [closed] # Execute when PR is closed (merge or close)
 
 permissions:
-  contents: write # Necesario para borrar branches
+  contents: write # Required to delete branches
   pages: write
   id-token: write
 
 jobs:
-  # Build and Deploy job - se ejecuta para push a main o PRs mergeados
+  # Build and Deploy job - executes for push to main or merged PRs
   build-and-deploy:
     if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.merged == true && github.event.pull_request.base.ref == 'main')
     runs-on: ubuntu-latest
@@ -65,24 +65,58 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
 
-  # Cleanup job - borra el branch después de merge exitoso
+  # Cleanup job - deletes branch after successful merge (PRs only)
   cleanup-merged-branch:
     if: github.event_name == 'pull_request' && github.event.pull_request.merged == true && github.event.pull_request.base.ref == 'main'
     runs-on: ubuntu-latest
     steps:
-      - name: Delete merged branch
+      - name: Delete merged branch from PR
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
-          # Borrar cualquier branch que se haya mergeado a main (excepto branches protegidos)
+          # Delete any branch that was merged to main (except protected branches)
           if [[ "$BRANCH" != "main" && "$BRANCH" != "master" && "$BRANCH" != "develop" ]]; then
-            echo "🧹 Deleting merged branch: $BRANCH"
+            echo "🧹 Deleting merged branch from PR: $BRANCH"
             curl -s -X DELETE \
               -H "Authorization: token $GITHUB_TOKEN" \
               -H "Accept: application/vnd.github.v3+json" \
-              "https://api.github.com/repos/${{ github.repository }}/git/refs/heads/$BRANCH" || echo "⚠️ Failed to delete branch $BRANCH"
-            echo "✅ Branch $BRANCH deletion completed"
+              "https://api.github.com/repos/${{ github.repository }}/git/refs/heads/$BRANCH" && echo "✅ Branch $BRANCH deleted successfully" || echo "⚠️ Failed to delete branch $BRANCH"
           else
             echo "🔒 Skipping deletion of protected branch: $BRANCH"
+          fi
+
+  # Additional job to clean up orphaned branches when pushing directly to main
+  cleanup-stale-branches:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Required to get all references
+
+      - name: Clean up merged branches
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "🔍 Checking for branches that have been merged to main..."
+          
+          # Get all remote branches
+          git fetch --all
+          
+          # Get branches that are completely merged to main
+          MERGED_BRANCHES=$(git branch -r --merged origin/main | grep -v 'origin/main' | grep -v 'origin/master' | grep -v 'origin/develop' | sed 's/origin\///' | xargs)
+          
+          if [ -n "$MERGED_BRANCHES" ]; then
+            echo "� Found merged branches: $MERGED_BRANCHES"
+            for branch in $MERGED_BRANCHES; do
+              echo "🧹 Attempting to delete merged branch: $branch"
+              curl -s -X DELETE \
+                -H "Authorization: token $GITHUB_TOKEN" \
+                -H "Accept: application/vnd.github.v3+json" \
+                "https://api.github.com/repos/${{ github.repository }}/git/refs/heads/$branch" && echo "✅ Deleted $branch" || echo "⚠️ Could not delete $branch"
+            done
+          else
+            echo "💚 No merged branches found to clean up"
           fi
