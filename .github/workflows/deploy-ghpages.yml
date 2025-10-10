@@ -2,8 +2,37 @@ name: Build and Deploy to GitHub Pages
 
 on:
   push:
-    branches: main # Only deploy when code reaches main
-  pull_request:
+    branches: main # Only deploy when code reaches ma          # Get all remote branches and clean up references
+          git fetch --all --prune
+          
+          # Get the commit hash of main
+          MAIN_COMMIT=$(git rev-parse origin/main)
+          echo "📌 Main branch is at commit: $MAIN_COMMIT"
+          
+          # Find all remote branches except protected ones
+          ALL_BRANCHES=$(git branch -r | grep -v 'origin/main' | grep -v 'origin/master' | grep -v 'origin/develop' | grep -v 'origin/HEAD' | sed 's/origin\///' | sed 's/^ *//' | xargs)
+          
+          if [ -n "$ALL_BRANCHES" ]; then
+            echo "📋 Found branches to check: $ALL_BRANCHES"
+            for branch in $ALL_BRANCHES; do
+              echo "🔍 Checking branch: $branch"
+              
+              # Check if this branch is completely merged into main
+              MERGE_BASE=$(git merge-base origin/main origin/$branch 2>/dev/null || echo "")
+              BRANCH_COMMIT=$(git rev-parse origin/$branch 2>/dev/null || echo "")
+              
+              if [ "$MERGE_BASE" = "$BRANCH_COMMIT" ] && [ -n "$BRANCH_COMMIT" ]; then
+                echo "🧹 Branch '$branch' is fully merged into main, deleting..."
+                curl -s -X DELETE \
+                  -H "Authorization: token $GITHUB_TOKEN" \
+                  -H "Accept: application/vnd.github.v3+json" \
+                  "https://api.github.com/repos/${{ github.repository }}/git/refs/heads/$branch" \
+                  && echo "✅ Successfully deleted branch: $branch" \
+                  || echo "⚠️ Could not delete branch: $branch"
+              else
+                echo "💡 Branch '$branch' is not fully merged, keeping it"
+              fi
+            donest:
     types: [closed] # Execute when PR is closed (merge or close)
 
 permissions:
@@ -88,6 +117,7 @@ jobs:
 
   # Additional job to clean up orphaned branches when pushing directly to main
   cleanup-stale-branches:
+    needs: build-and-deploy # Run after deployment completes
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
