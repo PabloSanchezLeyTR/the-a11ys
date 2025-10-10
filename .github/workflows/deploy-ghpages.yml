@@ -2,18 +2,19 @@ name: Build and Deploy to GitHub Pages
 
 on:
   push:
-    branches: [main, test-release-with-agentes] # Build desde cualquier branch
+    branches: main # Solo deploiar cuando llega código a main
   pull_request:
-    types: [closed]
+    types: [closed] # Ejecutar cuando se cierra un PR (merge o close)
 
 permissions:
-  contents: read
+  contents: write # Necesario para borrar branches
   pages: write
   id-token: write
 
 jobs:
-  # Build job - se ejecuta para todos los branches
-  build:
+  # Build and Deploy job - se ejecuta para push a main o PRs mergeados
+  build-and-deploy:
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.merged == true && github.event.pull_request.base.ref == 'main')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -40,7 +41,7 @@ jobs:
           ng build --configuration production
         working-directory: ./the-a11ys
 
-      - name: Prepare build artifacts
+      - name: Prepare GitHub Pages deployment
         run: |
           # Copy built files to docs directory
           rm -rf ./the-a11ys/docs
@@ -52,45 +53,21 @@ jobs:
           # Create 404.html for SPA routing support
           cp ./the-a11ys/docs/index.html ./the-a11ys/docs/404.html
 
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-files
-          path: ./the-a11ys/docs
-          retention-days: 1
-
-  # Deploy job - solo se ejecuta para main branch y PRs mergeados
-  deploy:
-    needs: build
-    if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.merged == true)
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-
-    steps:
-      - name: Download build artifacts
-        uses: actions/download-artifact@v4
-        with:
-          name: build-files
-          path: ./docs
-
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v4
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./docs
+          path: ./the-a11ys/docs
 
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
 
-  # Cleanup job - se ejecuta después del deploy, exitoso o no
-  cleanup:
-    needs: [build, deploy]
-    if: always() && github.event_name == 'pull_request' && github.event.pull_request.merged == true
+  # Cleanup job - borra el branch después de merge exitoso
+  cleanup-merged-branch:
+    if: github.event_name == 'pull_request' && github.event.pull_request.merged == true && github.event.pull_request.base.ref == 'main'
     runs-on: ubuntu-latest
     steps:
       - name: Delete merged branch
@@ -98,40 +75,14 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
-          # Only delete feature branches, preserve main branches
-          if [[ "$BRANCH" != "main" && "$BRANCH" != "master" && "$BRANCH" != "gh-pages" && "$BRANCH" != "test-release-with-agentes" ]]; then
-            echo "Deleting merged branch: $BRANCH"
+          # Borrar cualquier branch que se haya mergeado a main (excepto branches protegidos)
+          if [[ "$BRANCH" != "main" && "$BRANCH" != "master" && "$BRANCH" != "develop" ]]; then
+            echo "🧹 Deleting merged branch: $BRANCH"
             curl -s -X DELETE \
               -H "Authorization: token $GITHUB_TOKEN" \
               -H "Accept: application/vnd.github.v3+json" \
-              "https://api.github.com/repos/${{ github.repository }}/git/refs/heads/$BRANCH" || echo "Failed to delete branch $BRANCH"
-            echo "Branch $BRANCH deletion completed"
+              "https://api.github.com/repos/${{ github.repository }}/git/refs/heads/$BRANCH" || echo "⚠️ Failed to delete branch $BRANCH"
+            echo "✅ Branch $BRANCH deletion completed"
           else
-            echo "Skipping deletion of protected branch: $BRANCH"
+            echo "🔒 Skipping deletion of protected branch: $BRANCH"
           fi
-
-  # Job adicional para limpiar branches cuando se hace push directo a main
-  cleanup-on-push:
-    needs: [build]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Cleanup stale branches
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          echo "Checking for stale branches to cleanup..."
-          # Este step puede ser expandido para limpiar branches antiguos si es necesario
-
-  # Job de notificación para branches que no hacen deploy
-  notify:
-    needs: build
-    if: github.ref != 'refs/heads/main' && github.event_name == 'push'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Notify build success
-        run: |
-          echo "✅ Build completed successfully for branch: ${{ github.ref_name }}"
-          echo "💡 Deploy will only happen when this code reaches the main branch"
-          echo "🔗 Branch: ${{ github.ref_name }}"
-          echo "📦 Build artifacts have been created and are ready for deployment"
