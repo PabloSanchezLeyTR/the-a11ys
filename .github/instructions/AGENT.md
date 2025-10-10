@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This file provides AI agents (such as GitHub Copilot Chat, Copilot Code Review, and other tools) with contextual instructions for working within the The-A11Ys Repository repository. It mirrors the content of `copilot-instructions.md` to ensure consistent behavior across all AI integrations.
+This file provides AI agents (such as GitHub Copilot Chat, Copilot Code Review, and other tools) with contextual instructions for working within the The-A11Ys Repository. It mirrors the content of `copilot-instructions.md` to ensure consistent behavior across all AI integrations.
 
 # Copilot Coding Agent Instructions for The-A11Ys Repository
 
