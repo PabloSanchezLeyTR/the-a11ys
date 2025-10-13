@@ -6,6 +6,11 @@ on:
       - main
     types: [opened, synchronize, reopened]
 
+permissions:
+  issues: write
+  pull-requests: write
+  contents: read
+
 jobs:
 
   ia-ux-models-review:
