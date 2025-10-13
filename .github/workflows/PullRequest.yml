@@ -1,0 +1,306 @@
+name: Code PR Quality Checks
+
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened]
+
+jobs:
+
+  ia-ux-models-review:
+    runs-on: self-hosted
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Detect changed UX-related files
+        id: changed
+        run: |
+          set -e
+          BASE_REF="${{ github.event.pull_request.base.ref }}"
+          echo "BASE_REF: $BASE_REF"
+          
+          # Ensure we have the base branch
+          git fetch origin $BASE_REF:refs/remotes/origin/$BASE_REF || {
+            echo "Error: Failed to fetch base branch $BASE_REF"
+            exit 1
+          }
+          
+          MERGE_BASE=$(git merge-base origin/$BASE_REF HEAD) || {
+            echo "Error: Failed to find merge base with origin/$BASE_REF"
+            exit 1
+          }
+          echo "MERGE_BASE: $MERGE_BASE"
+          
+          # Get changed files with better pattern matching
+          FILES=$(git diff --name-only $MERGE_BASE..HEAD | \
+            grep -E '\.(css|scss|less|sass|html|js|ts|tsx|jsx|vue)$' | \
+            head -50 | \
+            paste -sd ',' - || echo "")
+          
+          echo "Detected files: $FILES"
+          echo "files=$FILES" >> $GITHUB_OUTPUT
+
+      - name: Load global components definitions
+        id: components
+        run: |
+          COMPONENTS_FILE=".github/global-components.yml"
+          if [ ! -f "$COMPONENTS_FILE" ]; then
+            echo "Warning: No global components file found at $COMPONENTS_FILE"
+            echo "components_info=$(echo -n 'No global components defined.' | base64 -w 0)" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          
+          if [ ! -r "$COMPONENTS_FILE" ]; then
+            echo "Error: Cannot read $COMPONENTS_FILE"
+            echo "components_info=$(echo -n 'No global components defined.' | base64 -w 0)" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          
+          COMPONENTS_CONTENT=$(cat "$COMPONENTS_FILE" 2>/dev/null || echo "Failed to read components file")
+          echo "components_info=$(echo -n "$COMPONENTS_CONTENT" | base64 -w 0)" >> $GITHUB_OUTPUT
+
+      - name: Prepare prompt for GitHub Models
+        id: prompt
+        run: |
+          FILES="${{ steps.changed.outputs.files }}"
+          COMPONENTS_INFO=$(echo "${{ steps.components.outputs.components_info }}" | base64 -d 2>/dev/null || echo "No components info available")
+          echo "Analyzing files: $FILES"
+          
+          if [ -z "$FILES" ] || [ "$FILES" = "" ]; then
+            echo "No UX-related files changed in this PR."
+            echo "prompt_b64=$(echo -n 'No UX-related files changed in this PR.' | base64 -w 0)" >> $GITHUB_OUTPUT
+            echo "skip_analysis=true" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          # Include HTML, CSS, SCSS, TS, JSX, TSX, Vue files
+          FILE_LIST=$(echo $FILES | tr ',' '\n' | grep -E '\.(html|css|scss|sass|less|ts|tsx|jsx|js|vue)$' | head -20)
+          EXISTING_FILES=""
+          FILE_COUNT=0
+          
+          for f in $FILE_LIST; do
+            if [ -f "$f" ] && [ $FILE_COUNT -lt 15 ]; then
+              EXISTING_FILES="$EXISTING_FILES $f"
+              FILE_COUNT=$((FILE_COUNT + 1))
+            elif [ ! -f "$f" ]; then
+              echo "Warning: File $f does not exist or was deleted"
+            fi
+          done
+          
+          if [ -z "$EXISTING_FILES" ]; then
+            echo "No existing relevant files to analyze."
+            echo "prompt_b64=$(echo -n 'No existing relevant files to analyze in this PR.' | base64 -w 0)" >> $GITHUB_OUTPUT
+            echo "skip_analysis=true" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          
+          echo "Analyzing $FILE_COUNT files: $EXISTING_FILES"
+          # Get diffs for each relevant file
+          DIFF_CONTENT=""
+          COMPONENTS_USED=""
+          BASE_REF="${{ github.event.pull_request.base.ref }}"
+          MERGE_BASE=$(git merge-base origin/$BASE_REF HEAD)
+          
+          for f in $EXISTING_FILES; do
+            # Get diff with limited context to reduce size
+            DIFF=$(git diff --unified=3 $MERGE_BASE..HEAD -- "$f" 2>/dev/null || echo "# Error getting diff for $f")
+            if [ -n "$DIFF" ]; then
+              DIFF_CONTENT="$DIFF_CONTENT\n\n--- Changes in $f ---\n$DIFF"
+              
+              # Detect components in HTML/JSX/TSX/Vue files
+              if echo "$f" | grep -E '\.(html|jsx|tsx|vue)$' > /dev/null; then
+                TAGS=$(echo "$DIFF" | grep -oE '<[a-zA-Z0-9\-]+[^>]*>' | sed 's/[<> ].*//g' | grep -v '^$' | sort | uniq | head -10)
+                for tag in $TAGS; do
+                  if [ -n "$tag" ]; then
+                    COMPONENTS_USED="$COMPONENTS_USED $tag"
+                  fi
+                done
+              fi
+            fi
+          done
+          # Truncate diff content to manageable size
+          if [ -z "$DIFF_CONTENT" ]; then
+            echo "No relevant diffs detected in this PR."
+            echo "prompt_b64=$(echo -n 'No relevant diffs detected in this PR.' | base64 -w 0)" >> $GITHUB_OUTPUT
+            echo "skip_analysis=true" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          
+          DIFF_LINES=$(echo "$DIFF_CONTENT" | wc -l)
+          if [ $DIFF_LINES -gt 500 ]; then
+            DIFF_CONTENT_TRUNC=$(echo "$DIFF_CONTENT" | head -n 500)
+            DIFF_CONTENT_TRUNC="$DIFF_CONTENT_TRUNC\n\n... Diff truncated to first 500 lines (original: $DIFF_LINES lines) ..."
+          else
+            DIFF_CONTENT_TRUNC="$DIFF_CONTENT"
+          fi
+          # Extract relevant components from COMPONENTS_INFO
+          RELEVANT_COMPONENTS=""
+          UNIQUE_COMPONENTS=$(echo $COMPONENTS_USED | tr ' ' '\n' | sort | uniq | head -20)
+          
+          for tag in $UNIQUE_COMPONENTS; do
+            if [ -n "$tag" ] && [ "$tag" != "" ]; then
+              # Look for component definitions in COMPONENTS_INFO
+              BLOCK=$(echo "$COMPONENTS_INFO" | awk -v t="$tag:" '
+                $0 ~ "^ *"t {printit=1; print $0; next}
+                printit && /^[[:space:]]*$/ {printit=0}
+                printit && /^[[:space:]]*[a-zA-Z]/ && !/^[[:space:]]*-/ {printit=0}
+                printit {print $0}
+              ' | head -10)
+              
+              if [ -n "$BLOCK" ]; then
+                RELEVANT_COMPONENTS="$RELEVANT_COMPONENTS\n$BLOCK\n"
+              fi
+            fi
+          done
+          
+          if [ -z "$RELEVANT_COMPONENTS" ] || [ "$RELEVANT_COMPONENTS" = "" ]; then
+            RELEVANT_COMPONENTS_TRUNC="No specific global components detected in the diffs."
+          else
+            COMP_LINES=$(echo "$RELEVANT_COMPONENTS" | wc -l)
+            if [ $COMP_LINES -gt 100 ]; then
+              RELEVANT_COMPONENTS_TRUNC=$(echo "$RELEVANT_COMPONENTS" | head -n 100)
+              RELEVANT_COMPONENTS_TRUNC="$RELEVANT_COMPONENTS_TRUNC\n... Components info truncated ..."
+            else
+              RELEVANT_COMPONENTS_TRUNC="$RELEVANT_COMPONENTS"
+            fi
+          fi
+          # Create comprehensive prompt for AI analysis
+          {
+            echo "You are an expert UX and accessibility reviewer. Please analyze these code changes and provide constructive feedback on:"
+            echo ""
+            echo "🎯 **Focus Areas:**"
+            echo "- **Accessibility**: ARIA labels, roles, focus management, keyboard navigation, color contrast (WCAG 2.1 AA)"
+            echo "- **UX Design**: Visual consistency, responsive design, user interaction patterns"
+            echo "- **Code Quality**: Clean, maintainable code (React/Angular/Vue best practices)"
+            echo "- **Performance**: Potential impact on loading and rendering"
+            echo ""
+            echo "📋 **Global Components Reference:**"
+            echo "$RELEVANT_COMPONENTS_TRUNC"
+            echo ""
+            echo "🔍 **Code Changes to Review:**"
+            echo "$DIFF_CONTENT_TRUNC"
+            echo ""
+            echo "Please provide specific, actionable suggestions with examples where helpful. Focus on the most important issues first."
+          } > prompt.txt
+          
+          # Ensure prompt isn't too large for API
+          PROMPT_SIZE=$(wc -c < prompt.txt)
+          if [ $PROMPT_SIZE -gt 15000 ]; then
+            echo "Warning: Prompt size ($PROMPT_SIZE chars) is large, truncating..."
+            head -c 15000 prompt.txt > prompt_truncated.txt
+            echo "\n\n... Content truncated due to size limits ..." >> prompt_truncated.txt
+            mv prompt_truncated.txt prompt.txt
+          fi
+          
+          PROMPT_B64=$(base64 -w 0 < prompt.txt)
+          echo "prompt_b64=$PROMPT_B64" >> $GITHUB_OUTPUT
+
+      - name: Call GitHub Models API
+        if: steps.prompt.outputs.skip_analysis != 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Skip if no analysis needed
+          if [ "${{ steps.prompt.outputs.skip_analysis }}" = "true" ]; then
+            echo "Skipping AI analysis - no relevant changes detected"
+            echo '{"choices": [{"message": {"content": "No UX or accessibility-related changes detected in this PR."}}]}' > ai-response.json
+            exit 0
+          fi
+          
+          # Decode and validate prompt
+          echo "${{ steps.prompt.outputs.prompt_b64 }}" | base64 -d > prompt.txt
+          if [ ! -s prompt.txt ]; then
+            echo "Error: Empty prompt generated"
+            echo '{"error": {"message": "Empty prompt generated"}}' > ai-response.json
+            exit 0
+          fi
+          
+          # Prepare API payload with error handling
+          PAYLOAD=$(jq -Rs --arg model "openai/gpt-4o" '{
+            model: $model, 
+            messages: [{role: "user", content: .}],
+            max_tokens: 1500,
+            temperature: 0.3
+          }' < prompt.txt)
+          
+          if [ $? -ne 0 ]; then
+            echo "Error: Failed to create JSON payload"
+            echo '{"error": {"message": "Failed to create API payload"}}' > ai-response.json
+            exit 0
+          fi
+          
+          # Call API with timeout and error handling
+          RESPONSE=$(timeout 30s curl -s --fail \
+            https://models.github.ai/inference/chat/completions \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "$PAYLOAD" 2>/dev/null)
+          
+          if [ $? -ne 0 ] || [ -z "$RESPONSE" ]; then
+            echo "Error: API call failed or timed out"
+            echo '{"error": {"message": "GitHub Models API call failed or timed out"}}' > ai-response.json
+          else
+            echo "$RESPONSE" > ai-response.json
+          fi
+
+      - name: Comment AI suggestions on PR
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            let message = 'No AI suggestions could be generated.';
+            let success = false;
+            
+            try {
+              // Check if response file exists
+              if (!fs.existsSync('ai-response.json')) {
+                message = '⚠️ AI analysis was skipped - no relevant UX/accessibility changes detected.';
+              } else {
+                const body = fs.readFileSync('ai-response.json', 'utf8');
+                console.log('Raw AI response:', body.substring(0, 200) + '...');
+                
+                const parsed = JSON.parse(body);
+                
+                if (parsed && Array.isArray(parsed.choices) && parsed.choices.length > 0) {
+                  const choice = parsed.choices[0];
+                  if (choice.message && choice.message.content) {
+                    message = choice.message.content.trim();
+                    success = true;
+                  } else {
+                    message = '⚠️ AI response was received but contained no content.';
+                  }
+                } else if (parsed && parsed.error) {
+                  const errorMsg = parsed.error.message || 'Unknown API error';
+                  message = `❌ **AI API Error**: ${errorMsg}\n\nPlease review the changes manually for UX and accessibility concerns.`;
+                } else {
+                  message = '⚠️ AI response format was unexpected. Please review changes manually.';
+                }
+              }
+            } catch (e) {
+              console.error('Error processing AI response:', e);
+              message = `❌ **Error processing AI analysis**: ${e.message}\n\nPlease review the changes manually for UX and accessibility concerns.`;
+            }
+            
+            // Add helpful footer
+            const footer = success ? 
+              '\n\n---\n💡 *This analysis was generated by AI. Please review suggestions carefully and apply your own judgment.*' :
+              '\n\n---\n🔍 *Please manually review this PR for UX and accessibility compliance with WCAG 2.1 AA standards.*';
+            
+            const finalMessage = `🧠 **AI UX & Accessibility Review**\n\n${message}${footer}`;
+            
+            await github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: finalMessage
+            });
