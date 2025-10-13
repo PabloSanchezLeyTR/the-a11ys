@@ -383,23 +383,538 @@
 <!-- * * * * * * * * * * End of Placeholder  * * * * * * * * * * * * -->
 <!-- * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * -->
 
+<!-- ========================================================================= -->
+<!-- 🚨 MASSIVE ACCESSIBILITY VIOLATIONS TEST SECTION 🚨 -->
+<!-- This section intentionally contains multiple accessibility issues -->
+<!-- to test the comprehensive workflow analysis capabilities -->
+<!-- ========================================================================= -->
 
-<router-outlet />
-<!-- 1. Button without accessible name -->
-<button></button>
+<section class="accessibility-violations-test" style="margin: 2rem 0; padding: 2rem; border: 2px solid red;">
+  <h2 style="color: #ff0000; background: #ffffff;">🚨 ACCESSIBILITY TESTING ZONE - INTENTIONAL VIOLATIONS 🚨</h2>
 
-<!-- 2. Image without alt attribute -->
-<img src="logo.png">
+  <!-- ❌ VIOLATION 1: Empty Buttons (Missing Labels/Text) -->
+  <div class="button-violations">
+    <h3>Empty Button Violations:</h3>
+    <button></button>
+    <button> </button>
+    <button class="icon-only"></button>
+    <button type="submit"></button>
+    <button onclick="doSomething()"></button>
+    <input type="button" />
+    <input type="submit" />
+    <input type="reset" />
+    <div role="button"></div>
+    <div role="button" tabindex="0"></div>
+    <span role="button"></span>
+    <a role="button"></a>
+    <button aria-label=""></button>
+    <button title=""></button>
+    <button><span></span></button>
+    <button><img /></button>
+    <button><i class="icon"></i></button>
+  </div>
 
-<!-- 3. Saffron button -->
-<saf-button appearance="primary">Click</saf-button>
+  <!-- ❌ VIOLATION 2: Images Missing Alt Attributes -->
+  <div class="image-violations">
+    <h3>Image Alt Attribute Violations:</h3>
+    <img src="placeholder.jpg" />
+    <img src="logo.png" alt="" />
+    <img src="chart.svg" />
+    <img src="diagram.jpg" alt="   " />
+    <img src="photo.jpeg" alt="" title="Important photo" />
+    <img src="graph.png" />
+    <img src="screenshot.jpg" alt="" />
+    <img src="infographic.svg" />
+    <img src="banner.png" alt="    " />
+    <img src="hero-image.jpg" />
+    <figure>
+      <img src="data-chart.png" />
+      <figcaption>Sales Data</figcaption>
+    </figure>
+    <picture>
+      <source srcset="mobile.jpg" media="(max-width: 600px)" />
+      <img src="desktop.jpg" />
+    </picture>
+    <div style="background-image: url('bg-important.jpg');">Content with important background</div>
+  </div>
 
-<!-- 4. Saffron Icon con inline styles -->
-<div style="display: flex; flex-direction: column; align-items: center; flex: 1 1 20%; gap: 8px;">
-        <saf-icon color="#404040" icon-name="plus" appearance="light">
-        </saf-icon>
-        <p style="margin: 0;">
-            <!---->plus
+  <!-- ❌ VIOLATION 3: Form Controls Without Labels -->
+  <div class="form-violations">
+    <h3>Unlabeled Form Input Violations:</h3>
+    <form>
+      <input type="text" />
+      <input type="email" />
+      <input type="password" />
+      <input type="tel" />
+      <input type="url" />
+      <input type="search" />
+      <input type="number" />
+      <input type="date" />
+      <input type="time" />
+      <input type="datetime-local" />
+      <input type="month" />
+      <input type="week" />
+      <input type="color" />
+      <input type="range" />
+      <input type="file" />
+      <textarea></textarea>
+      <select>
+        <option value="">Choose option</option>
+        <option value="1">Option 1</option>
+      </select>
+      <input type="checkbox" />
+      <input type="radio" />
+      <input type="checkbox" id="check1" />
+      <input type="radio" name="radio1" />
+      <fieldset>
+        <input type="radio" name="group1" value="a" />
+        <input type="radio" name="group1" value="b" />
+        <input type="radio" name="group1" value="c" />
+      </fieldset>
+      <input type="text" placeholder="This is not a label" />
+      <input type="text" title="This is not sufficient" />
+      <input type="text" aria-label="" />
+      <input type="text" aria-labelledby="nonexistent" />
+    </form>
+  </div>
 
-        </p>
+  <!-- ❌ VIOLATION 4: Poor Keyboard Navigation Support -->
+  <div class="keyboard-violations">
+    <h3>Keyboard Navigation Violations:</h3>
+    <div onclick="clickHandler()">Clickable div without keyboard support</div>
+    <span onclick="handleClick()">Clickable span</span>
+    <div class="interactive" onclick="doAction()">Interactive element</div>
+    <div role="button" onclick="buttonAction()">Button role without keyboard</div>
+    <div role="link" onclick="linkAction()">Link role without keyboard</div>
+    <div role="tab" onclick="tabAction()">Tab without keyboard</div>
+    <div role="menuitem" onclick="menuAction()">Menu item without keyboard</div>
+    <a href="javascript:void(0)" onclick="return false;">Non-functional link</a>
+    <a onclick="handleLinkClick()">Link without href</a>
+    <div tabindex="0" role="button">Button with tabindex but no keyboard handler</div>
+    <div tabindex="1">Element with positive tabindex</div>
+    <div tabindex="2">Another positive tabindex</div>
+    <div tabindex="10">High tabindex value</div>
+    <select tabindex="-1">
+      <option>Inaccessible select</option>
+    </select>
+    <button tabindex="-1">Unreachable button</button>
+  </div>
+
+  <!-- ❌ VIOLATION 5: Poor Color Contrast Examples -->
+  <div class="contrast-violations" style="padding: 1rem;">
+    <h3>Color Contrast Violations:</h3>
+
+    <!-- Extremely poor contrast ratios -->
+    <p style="color: #ffffff; background-color: #f0f0f0;">White text on very light gray (1.18:1)</p>
+    <p style="color: #cccccc; background-color: #ffffff;">Light gray on white (1.61:1)</p>
+    <p style="color: #ffff00; background-color: #ffffff;">Yellow on white (1.07:1)</p>
+    <p style="color: #00ffff; background-color: #ffffff;">Cyan on white (1.25:1)</p>
+    <p style="color: #ff00ff; background-color: #ffffff;">Magenta on white (1.69:1)</p>
+    <p style="color: #999999; background-color: #ffffff;">Gray on white (2.85:1)</p>
+    <p style="color: #ffaa00; background-color: #ffffff;">Orange on white (2.33:1)</p>
+    <p style="color: #ff6b6b; background-color: #ffffff;">Light red on white (2.96:1)</p>
+    <p style="color: #4dabf7; background-color: #ffffff;">Light blue on white (2.18:1)</p>
+    <p style="color: #69db7c; background-color: #ffffff;">Light green on white (2.44:1)</p>
+
+    <!-- Poor contrast on colored backgrounds -->
+    <div style="background-color: #ff6b6b; color: #ffaaaa; padding: 10px;">Light pink on light red</div>
+    <div style="background-color: #4dabf7; color: #aaddff; padding: 10px;">Very light blue on light blue</div>
+    <div style="background-color: #69db7c; color: #aaffaa; padding: 10px;">Light green on light green</div>
+    <div style="background-color: #ffd43b; color: #ffffaa; padding: 10px;">Very light yellow on yellow</div>
+    <div style="background-color: #9775fa; color: #ccbbff; padding: 10px;">Light purple on purple</div>
+
+    <!-- Invisible or nearly invisible text -->
+    <p style="color: transparent;">Completely transparent text</p>
+    <p style="color: rgba(255,255,255,0.1); background: white;">Nearly transparent text</p>
+    <p style="color: #fefefe; background: #ffffff;">Almost white on white</p>
+    <p style="color: #010101; background: #000000;">Almost black on black</p>
+
+    <!-- Poor contrast buttons -->
+    <button style="background: #ffcc00; color: #ffffff; border: none; padding: 8px 16px;">Yellow button</button>
+    <button style="background: #ff9999; color: #ffffff; border: none; padding: 8px 16px;">Light red</button>
+    <button style="background: #99ccff; color: #ffffff; border: none; padding: 8px 16px;">Light blue</button>
+    <button style="background: #cccccc; color: #ffffff; border: none; padding: 8px 16px;">Gray button</button>
+  </div>
+
+  <!-- ❌ VIOLATION 6: Missing ARIA Labels and Descriptions -->
+  <div class="aria-violations">
+    <h3>ARIA and Semantic Violations:</h3>
+
+    <!-- Missing ARIA labels -->
+    <div role="button">Unlabeled button</div>
+    <div role="link">Unlabeled link</div>
+    <div role="textbox">Unlabeled textbox</div>
+    <div role="combobox">Unlabeled combobox</div>
+    <div role="listbox">Unlabeled listbox</div>
+    <div role="slider">Unlabeled slider</div>
+    <div role="progressbar">Unlabeled progress</div>
+    <div role="tab">Unlabeled tab</div>
+    <div role="tabpanel">Unlabeled tab panel</div>
+    <div role="dialog">Unlabeled dialog</div>
+    <div role="alertdialog">Unlabeled alert dialog</div>
+    <div role="menu">Unlabeled menu</div>
+    <div role="menuitem">Unlabeled menu item</div>
+    <div role="tree">Unlabeled tree</div>
+    <div role="treeitem">Unlabeled tree item</div>
+
+    <!-- Invalid ARIA usage -->
+    <div role="invalid-role">Invalid ARIA role</div>
+    <div aria-labelledby="nonexistent-id">Reference to non-existent element</div>
+    <div aria-describedby="missing-description">Missing description reference</div>
+    <div aria-controls="doesnt-exist">Controls non-existent element</div>
+    <div aria-expanded="maybe">Invalid aria-expanded value</div>
+    <div aria-checked="sometimes">Invalid aria-checked value</div>
+    <div aria-pressed="undefined">Invalid aria-pressed value</div>
+    <div aria-selected="null">Invalid aria-selected value</div>
+    <div aria-hidden="yes">Invalid aria-hidden value</div>
+    <div aria-disabled="no">Invalid aria-disabled value</div>
+
+    <!-- Missing required ARIA attributes -->
+    <div role="slider">Slider without aria-valuenow</div>
+    <div role="progressbar">Progress without aria-valuenow</div>
+    <div role="textbox" contenteditable="true">Editable without aria-label</div>
+    <div role="combobox">Combobox without aria-expanded</div>
+    <div role="listbox" aria-multiselectable="true">Multi-select without aria-selected</div>
+  </div>
+
+  <!-- ❌ VIOLATION 7: Table Accessibility Issues -->
+  <div class="table-violations">
+    <h3>Table Accessibility Violations:</h3>
+
+    <!-- Tables without headers -->
+    <table>
+      <tr>
+        <td>Name</td>
+        <td>Age</td>
+        <td>City</td>
+      </tr>
+      <tr>
+        <td>John</td>
+        <td>25</td>
+        <td>NYC</td>
+      </tr>
+    </table>
+
+    <!-- Tables with inadequate headers -->
+    <table>
+      <tr>
+        <th></th>
+        <th></th>
+        <th></th>
+      </tr>
+      <tr>
+        <td>Data 1</td>
+        <td>Data 2</td>
+        <td>Data 3</td>
+      </tr>
+    </table>
+
+    <!-- Complex table without proper headers -->
+    <table>
+      <tr>
+        <td>Q1</td>
+        <td>Sales</td>
+        <td>$1000</td>
+        <td>Profit</td>
+        <td>$200</td>
+      </tr>
+      <tr>
+        <td>Q2</td>
+        <td>Sales</td>
+        <td>$1200</td>
+        <td>Profit</td>
+        <td>$300</td>
+      </tr>
+    </table>
+
+    <!-- Layout table with role -->
+    <table role="presentation">
+      <tr>
+        <th>This should not be a header in presentation table</th>
+        <td>Data</td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- ❌ VIOLATION 8: Heading Structure Issues -->
+  <div class="heading-violations">
+    <h3>Heading Structure Violations:</h3>
+
+    <!-- Skipped heading levels -->
+    <h1>Main Title</h1>
+    <h4>Skipped to H4</h4>
+    <h6>Jumped to H6</h6>
+    <h2>Back to H2</h2>
+    <h5>Another skip to H5</h5>
+
+    <!-- Empty headings -->
+    <h1></h1>
+    <h2> </h2>
+    <h3><span></span></h3>
+    <h4><img src="logo.png" /></h4>
+    <h5><div></div></h5>
+
+    <!-- Multiple H1s -->
+    <h1>First H1</h1>
+    <h1>Second H1</h1>
+    <h1>Third H1</h1>
+  </div>
+
+  <!-- ❌ VIOLATION 9: Link Accessibility Issues -->
+  <div class="link-violations">
+    <h3>Link Accessibility Violations:</h3>
+
+    <!-- Empty or vague links -->
+    <a href="#"></a>
+    <a href="#">Click here</a>
+    <a href="#">Read more</a>
+    <a href="#">Learn more</a>
+    <a href="#">More info</a>
+    <a href="#">Continue</a>
+    <a href="#">Next</a>
+    <a href="#">Previous</a>
+    <a href="#"><span></span></a>
+    <a href="#"><img src="icon.png" /></a>
+    <a href="#" title="">Link with empty title</a>
+
+    <!-- Links without clear purpose -->
+    <a href="document.pdf">document.pdf</a>
+    <a href="file.docx">file.docx</a>
+    <a href="data.xlsx">data.xlsx</a>
+    <a href="http://example.com">http://example.com</a>
+
+    <!-- Links that open in new window without warning -->
+    <a href="http://external.com" target="_blank">External link</a>
+    <a href="http://another-site.com" target="_blank">Another site</a>
+    <a href="mailto:test@example.com" target="_blank">Email link</a>
+  </div>
+
+  <!-- ❌ VIOLATION 10: Focus Management Issues -->
+  <div class="focus-violations">
+    <h3>Focus Management Violations:</h3>
+
+    <!-- Elements that trap focus incorrectly -->
+    <div onfocus="this.focus()" tabindex="0">Focus trap</div>
+    <input type="text" onfocus="document.getElementById('other').focus()" />
+    <input type="text" id="other" onfocus="document.querySelector('input').focus()" />
+
+    <!-- Invisible focusable elements -->
+    <button style="position: absolute; left: -9999px;">Hidden button</button>
+    <a href="#" style="display: none;">Hidden link</a>
+    <input type="text" style="visibility: hidden;" />
+    <select style="opacity: 0;">
+      <option>Hidden select</option>
+    </select>
+
+    <!-- Custom focus indicators that are inadequate -->
+    <style>
+      .no-focus-indicator:focus { outline: none !important; }
+      .poor-focus-indicator:focus { outline: 1px solid rgba(255,255,255,0.1); }
+    </style>
+    <button class="no-focus-indicator">No focus indicator</button>
+    <a href="#" class="poor-focus-indicator">Poor focus indicator</a>
+    <div tabindex="0" class="no-focus-indicator">Focusable div without indicator</div>
+  </div>
+
+  <!-- ❌ VIOLATION 11: Language and Accessibility Attributes -->
+  <div class="language-violations">
+    <h3>Language and Accessibility Attribute Violations:</h3>
+
+    <!-- Missing lang attributes -->
+    <p>This is English text without lang attribute</p>
+    <p>Esto es texto en español sin atributo de idioma</p>
+    <p>C'est du texte français sans attribut de langue</p>
+    <p>これは日本語のテキストです</p>
+    <blockquote>Quote without language specification</blockquote>
+
+    <!-- Incorrect lang attributes -->
+    <p lang="fr">This is actually English text</p>
+    <p lang="en">Esto es realmente texto en español</p>
+    <p lang="es">This is really English text marked as Spanish</p>
+
+    <!-- Missing title for abbreviations -->
+    <p>The <abbr>FBI</abbr> investigated the case.</p>
+    <p>We use <abbr>HTML</abbr> and <abbr>CSS</abbr> for web development.</p>
+    <p>The <acronym>NASA</acronym> mission was successful.</p>
+  </div>
+
+  <!-- ❌ VIOLATION 12: Audio/Video Accessibility -->
+  <div class="media-violations">
+    <h3>Media Accessibility Violations:</h3>
+
+    <!-- Video without captions or transcripts -->
+    <video controls>
+      <source src="presentation.mp4" type="video/mp4">
+    </video>
+
+    <video autoplay>
+      <source src="background-video.mp4" type="video/mp4">
+    </video>
+
+    <!-- Audio without transcripts -->
+    <audio controls>
+      <source src="podcast.mp3" type="audio/mpeg">
+    </audio>
+
+    <audio autoplay loop>
+      <source src="background-music.mp3" type="audio/mpeg">
+    </audio>
+
+    <!-- Embedded media without alternatives -->
+    <iframe src="https://www.youtube.com/embed/videoid" width="560" height="315"></iframe>
+    <embed src="flash-content.swf" width="400" height="300">
+    <object data="interactive-content.swf" width="400" height="300"></object>
+  </div>
+
+  <!-- ❌ VIOLATION 13: Error Handling and Validation -->
+  <div class="error-violations">
+    <h3>Error Handling Violations:</h3>
+
+    <form>
+      <!-- Required fields without proper indication -->
+      <input type="text" required />
+      <input type="email" required />
+      <input type="password" required />
+
+      <!-- Error messages not associated with fields -->
+      <div style="color: red;">This field is required</div>
+      <div style="color: red;">Invalid email format</div>
+      <div style="color: red;">Password too weak</div>
+
+      <!-- Form without proper error handling -->
+      <input type="text" pattern="[0-9]+" />
+      <input type="email" />
+      <input type="url" />
+
+      <!-- Submit button that doesn't indicate form status -->
+      <button type="submit">Submit</button>
+    </form>
+
+    <!-- ARIA live regions used incorrectly -->
+    <div aria-live="polite" style="display: none;">Hidden live region</div>
+    <div aria-live="assertive" aria-atomic="maybe">Invalid aria-atomic</div>
+  </div>
+
+  <!-- ❌ VIOLATION 14: Custom Components Without Proper ARIA -->
+  <div class="custom-component-violations">
+    <h3>Custom Component Violations:</h3>
+
+    <!-- Custom dropdown without ARIA -->
+    <div class="custom-dropdown" onclick="toggleDropdown()">
+      <span>Select option</span>
+      <div class="dropdown-options" style="display: none;">
+        <div onclick="selectOption('1')">Option 1</div>
+        <div onclick="selectOption('2')">Option 2</div>
+        <div onclick="selectOption('3')">Option 3</div>
+      </div>
     </div>
+
+    <!-- Custom modal without proper ARIA -->
+    <div class="custom-modal" style="position: fixed; top: 50%; left: 50%; display: none;">
+      <div class="modal-content">
+        <span onclick="closeModal()" style="float: right; cursor: pointer;">×</span>
+        <h2>Modal Title</h2>
+        <p>Modal content</p>
+        <button onclick="confirmAction()">Confirm</button>
+        <button onclick="closeModal()">Cancel</button>
+      </div>
+    </div>
+
+    <!-- Custom tabs without ARIA -->
+    <div class="custom-tabs">
+      <div class="tab-list">
+        <div class="tab active" onclick="showTab(1)">Tab 1</div>
+        <div class="tab" onclick="showTab(2)">Tab 2</div>
+        <div class="tab" onclick="showTab(3)">Tab 3</div>
+      </div>
+      <div class="tab-panels">
+        <div class="tab-panel" id="panel1">Content 1</div>
+        <div class="tab-panel" id="panel2" style="display: none;">Content 2</div>
+        <div class="tab-panel" id="panel3" style="display: none;">Content 3</div>
+      </div>
+    </div>
+
+    <!-- Custom accordion without ARIA -->
+    <div class="custom-accordion">
+      <div class="accordion-item">
+        <div class="accordion-header" onclick="toggleAccordion(1)">Header 1</div>
+        <div class="accordion-content" style="display: none;">Content 1</div>
+      </div>
+      <div class="accordion-item">
+        <div class="accordion-header" onclick="toggleAccordion(2)">Header 2</div>
+        <div class="accordion-content" style="display: none;">Content 2</div>
+      </div>
+    </div>
+
+    <!-- Custom carousel without ARIA -->
+    <div class="custom-carousel">
+      <div class="carousel-slides">
+        <div class="slide active">Slide 1</div>
+        <div class="slide">Slide 2</div>
+        <div class="slide">Slide 3</div>
+      </div>
+      <div class="carousel-controls">
+        <button onclick="previousSlide()">‹</button>
+        <button onclick="nextSlide()">›</button>
+      </div>
+      <div class="carousel-indicators">
+        <span onclick="goToSlide(1)" class="active"></span>
+        <span onclick="goToSlide(2)"></span>
+        <span onclick="goToSlide(3)"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ❌ VIOLATION 15: Non-Saffron Component Usage -->
+  <div class="non-saffron-violations">
+    <h3>Non-Saffron Component Violations (Should use Saffron Design System):</h3>
+
+    <!-- Regular HTML elements that should be Saffron components -->
+    <button class="regular-button">Regular Button (should be SafButton)</button>
+    <input type="text" class="regular-input" placeholder="Regular Input (should be SafTextField)" />
+    <select class="regular-select">
+      <option>Regular Select (should be SafSelect)</option>
+      <option value="1">Option 1</option>
+    </select>
+    <textarea class="regular-textarea" placeholder="Regular Textarea (should use SafTextArea)"></textarea>
+
+    <!-- Form elements without Saffron classes -->
+    <div class="form-group">
+      <label>Custom Label (should be SafLabel)</label>
+      <input type="email" />
+    </div>
+
+    <div class="checkbox-group">
+      <input type="checkbox" id="custom-check" />
+      <label for="custom-check">Custom Checkbox (should be SafCheckbox)</label>
+    </div>
+
+    <div class="radio-group">
+      <input type="radio" name="custom-radio" id="radio1" />
+      <label for="radio1">Custom Radio (should be SafRadio)</label>
+    </div>
+
+    <!-- Custom styled components instead of Saffron -->
+    <div class="custom-card">
+      <h4>Custom Card (should be SafCard)</h4>
+      <p>This should use Saffron Card component</p>
+    </div>
+
+    <div class="custom-alert">
+      <strong>Warning!</strong> This should be SafAlert component
+    </div>
+
+    <div class="custom-badge">Badge (should be SafBadge)</div>
+
+    <div class="custom-tooltip">
+      Hover me
+      <span class="tooltip-text">Tooltip text (should be SafTooltip)</span>
+    </div>
+  </div>
+
+</section>
+
+<!-- ============================================================================ -->
+<!-- End of Accessibility Violations Test Section -->
+<!-- ============================================================================ -->
+
