@@ -132,13 +132,16 @@ jobs:
         run: |
           FILES="${{ steps.changed.outputs.files }}"
           if [ -z "$FILES" ]; then
-            echo '{"suggestions": ["No hay archivos UX/Accesibilidad modificados en este PR."]}' > analysis.json
+            echo "No UX/Accessibility related files changed in this PR." > analysis.txt
             exit 0
           fi
           
-          # Crear análisis de accesibilidad basado en reglas
-          echo "Analizando archivos: $FILES"
+          echo "🔍 Analyzing UX and Accessibility issues in changed files..."
           SUGGESTIONS=""
+          CRITICAL_ISSUES=""
+          WARNING_ISSUES=""
+          INFO_ISSUES=""
+          
           BASE_REF="${{ github.event.pull_request.base.ref }}"
           git fetch origin $BASE_REF || { echo "git fetch failed"; exit 1; }
           MERGE_BASE=$(git merge-base origin/$BASE_REF HEAD) || { echo "git merge-base failed"; exit 1; }
@@ -149,55 +152,135 @@ jobs:
               continue
             fi
             
-            echo "Analizando: $FILE"
+            echo "Analyzing: $FILE"
             DIFF=$(git diff $MERGE_BASE..HEAD -- "$FILE")
+            FULL_CONTENT=$(cat "$FILE")
             
-            # Verificar problemas de accesibilidad comunes
-            if echo "$DIFF" | grep -q "img.*src" && ! echo "$DIFF" | grep -q "alt="; then
-              SUGGESTIONS="$SUGGESTIONS\n• ⚠️ **Imagen sin texto alternativo**: Se detectó una imagen sin atributo \`alt\` en \`$FILE\`. Agregar texto alternativo para accesibilidad."
+            # === CRITICAL ACCESSIBILITY ISSUES (WCAG 2.1 AA Violations) ===
+            
+            # Empty buttons (no text content, no aria-label, no aria-labelledby)
+            if echo "$DIFF" | grep -q "^+.*<button[^>]*></button>" && ! echo "$DIFF" | grep -q "aria-label\|aria-labelledby"; then
+              CRITICAL_ISSUES="$CRITICAL_ISSUES\n🚨 **CRITICAL**: Empty button without accessible name in \`$FILE\`
+              - **Issue**: Button has no text content and no \`aria-label\` or \`aria-labelledby\`
+              - **Impact**: Screen readers cannot identify the button's purpose
+              - **Fix**: Add descriptive text or \`aria-label=\"Button description\"\`
+              - **WCAG**: 4.1.2 Name, Role, Value (Level A)"
             fi
             
-            if echo "$DIFF" | grep -q "<button" && ! echo "$DIFF" | grep -q "aria-label\|aria-describedby"; then
-              SUGGESTIONS="$SUGGESTIONS\n• 🔘 **Botón sin etiqueta accesible**: Considerar agregar \`aria-label\` o \`aria-describedby\` en botones en \`$FILE\`."
+            # Images without alt attributes
+            if echo "$DIFF" | grep -q "^+.*<img[^>]*src" && ! echo "$DIFF" | grep -q "alt="; then
+              CRITICAL_ISSUES="$CRITICAL_ISSUES\n� **CRITICAL**: Image without alt attribute in \`$FILE\`
+              - **Issue**: \`<img>\` element missing \`alt\` attribute
+              - **Impact**: Screen readers cannot describe the image content
+              - **Fix**: Add \`alt=\"Descriptive text\"\` or \`alt=\"\"\` for decorative images
+              - **WCAG**: 1.1.1 Non-text Content (Level A)"
             fi
             
-            if echo "$DIFF" | grep -q "<input" && ! echo "$DIFF" | grep -q "aria-label\|id.*for="; then
-              SUGGESTIONS="$SUGGESTIONS\n• 📝 **Input sin etiqueta**: Verificar que los inputs en \`$FILE\` tengan etiquetas asociadas (\`<label for=\"...\">\` o \`aria-label\`)."
+            # Poor color contrast patterns
+            if echo "$DIFF" | grep -qE "^+.*color:\s*#(ccc|ddd|eee|f[0-9a-f]{2})" && echo "$DIFF" | grep -qE "background.*#(fff|f[0-9a-f]{2})"; then
+              CRITICAL_ISSUES="$CRITICAL_ISSUES\n� **CRITICAL**: Potential low color contrast in \`$FILE\`
+              - **Issue**: Light gray text on white/light background detected
+              - **Impact**: Text may not meet WCAG 2.1 AA contrast ratio (4.5:1)
+              - **Fix**: Use darker colors or test with contrast ratio tools
+              - **WCAG**: 1.4.3 Contrast (Minimum) (Level AA)"
             fi
             
-            if echo "$DIFF" | grep -q "color:" && ! echo "$DIFF" | grep -q "background"; then
-              SUGGESTIONS="$SUGGESTIONS\n• 🎨 **Contraste de color**: Verificar que el contraste de colores en \`$FILE\` cumpla con WCAG 2.1 AA (4.5:1 para texto normal)."
+            # === WARNING ISSUES (Should be addressed) ===
+            
+            # Interactive elements without keyboard support
+            if echo "$DIFF" | grep -qE "^+.*(onClick|click)" && ! echo "$DIFF" | grep -qE "(onKeyDown|onKeyPress|tabindex|role=.button.)"; then
+              WARNING_ISSUES="$WARNING_ISSUES\n⚠️ **WARNING**: Interactive element may lack keyboard support in \`$FILE\`
+              - **Issue**: Click handler without corresponding keyboard event
+              - **Impact**: Users navigating via keyboard cannot interact with element
+              - **Fix**: Add \`onKeyDown\` handler for Enter/Space keys or use semantic elements
+              - **WCAG**: 2.1.1 Keyboard (Level A)"
             fi
             
-            if echo "$DIFF" | grep -q "position.*fixed\|position.*absolute" && ! echo "$DIFF" | grep -q "z-index"; then
-              SUGGESTIONS="$SUGGESTIONS\n• 📱 **Posicionamiento**: Elementos con posición fija/absoluta en \`$FILE\` - verificar que no interfieran con la navegación por teclado."
+            # Divs/spans used as buttons without proper roles
+            if echo "$DIFF" | grep -qE "^+.*<(div|span)[^>]*onClick" && ! echo "$DIFF" | grep -qE "(role=.button.|tabindex)"; then
+              WARNING_ISSUES="$WARNING_ISSUES\n⚠️ **WARNING**: Non-semantic interactive element in \`$FILE\`
+              - **Issue**: \`<div>\` or \`<span>\` with click handler lacks proper ARIA roles
+              - **Impact**: Screen readers won't identify element as interactive
+              - **Fix**: Add \`role=\"button\"\` and \`tabindex=\"0\"\` or use \`<button>\` element
+              - **WCAG**: 4.1.2 Name, Role, Value (Level A)"
             fi
             
-            if echo "$DIFF" | grep -q "onClick\|click" && ! echo "$DIFF" | grep -q "onKeyDown\|onKeyPress"; then
-              SUGGESTIONS="$SUGGESTIONS\n• ⌨️ **Navegación por teclado**: Elementos clickeables en \`$FILE\` deberían ser accesibles por teclado (Enter/Space)."
+            # Forms without proper labels
+            if echo "$DIFF" | grep -qE "^+.*<input[^>]*type=.(text|email|password|tel)" && ! echo "$DIFF" | grep -qE "(aria-label|aria-labelledby|id=.*for=)"; then
+              WARNING_ISSUES="$WARNING_ISSUES\n⚠️ **WARNING**: Form input without accessible label in \`$FILE\`
+              - **Issue**: Input field lacks proper labeling
+              - **Impact**: Screen readers cannot identify the input's purpose
+              - **Fix**: Add \`<label for=\"inputId\">\` or \`aria-label\` attribute
+              - **WCAG**: 1.3.1 Info and Relationships (Level A)"
             fi
             
-            if echo "$DIFF" | grep -q "<div.*click\|<span.*click" && ! echo "$DIFF" | grep -q "role=\|tabindex="; then
-              SUGGESTIONS="$SUGGESTIONS\n• 🎯 **Elementos interactivos**: Divs/spans clickeables en \`$FILE\` deberían tener \`role\` y \`tabindex\` apropiados."
+            # === INFO ISSUES (Best practices) ===
+            
+            # Small font sizes
+            if echo "$DIFF" | grep -qE "^+.*font-size:\s*([1-9]|1[0-3])px"; then
+              INFO_ISSUES="$INFO_ISSUES\n💡 **INFO**: Small font size detected in \`$FILE\`
+              - **Issue**: Font size smaller than 14px may impact readability
+              - **Impact**: May be difficult to read for users with visual impairments
+              - **Fix**: Consider using minimum 14px for body text, 16px preferred
+              - **Best Practice**: WCAG 2.1 AAA recommends larger text sizes"
             fi
             
-            if echo "$DIFF" | grep -q "font-size.*px" && echo "$DIFF" | grep -oE "font-size:[[:space:]]*[0-9]+px" | grep -qE "font-size:[[:space:]]*([1-9]|1[0-3])px"; then
-              SUGGESTIONS="$SUGGESTIONS\n• 📏 **Tamaño de fuente**: Se detectó texto muy pequeño en \`$FILE\`. Considerar usar al menos 14px para legibilidad."
+            # Saffron component usage validation
+            if echo "$DIFF" | grep -q "^+.*<saf-"; then
+              INFO_ISSUES="$INFO_ISSUES\n💡 **INFO**: Saffron Design System components detected in \`$FILE\`
+              - **Good Practice**: Using Saffron components helps ensure accessibility
+              - **Recommendation**: Verify component props match Saffron accessibility guidelines
+              - **Reference**: Check Saffron documentation for proper ARIA attributes"
+            fi
+            
+            # Inline styles (potential maintainability issue)
+            if echo "$DIFF" | grep -qE "^+.*style="; then
+              INFO_ISSUES="$INFO_ISSUES\n� **INFO**: Inline styles detected in \`$FILE\`
+              - **Issue**: Inline styles may bypass design system consistency
+              - **Impact**: Harder to maintain consistent accessibility standards
+              - **Fix**: Consider using CSS classes or design system tokens
+              - **Best Practice**: Centralized styling helps ensure consistent contrast ratios"
             fi
           done
           
-          # Si no hay sugerencias, crear un mensaje positivo
-          if [ -z "$SUGGESTIONS" ]; then
-            SUGGESTIONS="✅ **¡Excelente!** No se detectaron problemas obvios de accesibilidad en los archivos modificados."
-          fi
-          
-          # Crear archivo de texto simple
+          # Compilar el reporte final
           {
-            echo "## 🔍 Análisis de UX y Accesibilidad"
+            echo "## 🔍 UX & Accessibility Analysis Report"
             echo ""
-            echo -e "$SUGGESTIONS"
+            
+            if [ -n "$CRITICAL_ISSUES" ]; then
+              echo "### 🚨 Critical Issues (Must Fix)"
+              echo "These issues violate WCAG 2.1 AA standards and must be addressed:"
+              echo -e "$CRITICAL_ISSUES"
+              echo ""
+            fi
+            
+            if [ -n "$WARNING_ISSUES" ]; then
+              echo "### ⚠️ Warning Issues (Should Fix)"
+              echo "These issues may impact accessibility and should be addressed:"
+              echo -e "$WARNING_ISSUES"
+              echo ""
+            fi
+            
+            if [ -n "$INFO_ISSUES" ]; then
+              echo "### 💡 Recommendations (Best Practices)"
+              echo "Consider these improvements for better UX and maintainability:"
+              echo -e "$INFO_ISSUES"
+              echo ""
+            fi
+            
+            if [ -z "$CRITICAL_ISSUES" ] && [ -z "$WARNING_ISSUES" ] && [ -z "$INFO_ISSUES" ]; then
+              echo "### ✅ Great Job!"
+              echo "No obvious accessibility issues detected in the changed files."
+              echo ""
+            fi
+            
+            echo "### � Resources"
+            echo "- [WCAG 2.1 AA Guidelines](https://www.w3.org/WAI/WCAG21/quickref/?versions=2.1&levels=aa)"
+            echo "- [Saffron Design System](https://saffron.tr.com/)"
+            echo "- [Color Contrast Checker](https://webaim.org/resources/contrastchecker/)"
             echo ""
-            echo "*Análisis automatizado - Revisar manualmente para verificación completa.*"
+            echo "*Automated analysis - Manual review recommended for complete accessibility audit*"
           } > analysis.txt
 
       - name: Comment UX and Accessibility Analysis on PR
@@ -205,20 +288,20 @@ jobs:
         with:
           script: |
             const fs = require('fs');
-            let message = 'No se pudo generar el análisis de accesibilidad.';
+            let message = 'Unable to generate accessibility analysis.';
             try {
               if (fs.existsSync('analysis.txt')) {
                 message = fs.readFileSync('analysis.txt', 'utf8');
               } else {
-                message = 'El archivo de análisis no fue generado.';
+                message = 'Analysis file was not generated.';
               }
             } catch (e) {
-              message = `Error procesando el análisis: ${e.message}`;
+              message = `Error processing analysis: ${e.message}`;
             }
             
             github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
-              body: `🚀 **Análisis de UX y Accesibilidad**\n\n${message}\n\n---\n*Generado automáticamente por GitHub Actions*`
+              body: `${message}\n\n---\n*Automatically generated by GitHub Actions*`
             });
