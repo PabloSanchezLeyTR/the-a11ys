@@ -128,57 +128,109 @@ jobs:
           PROMPT_B64=$(base64 < prompt.txt)
           echo "prompt_b64=$PROMPT_B64" >> $GITHUB_OUTPUT
 
-      - name: Call GitHub Models API
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Analyze UX and Accessibility Issues
         run: |
-          echo "${{ steps.prompt.outputs.prompt_b64 }}" | base64 -d > prompt.txt
+          FILES="${{ steps.changed.outputs.files }}"
+          if [ -z "$FILES" ]; then
+            echo '{"suggestions": ["No hay archivos UX/Accesibilidad modificados en este PR."]}' > analysis.json
+            exit 0
+          fi
           
-          # Try different models in order of preference
-          MODELS=("gpt-4o" "gpt-4" "gpt-3.5-turbo" "gpt-4-turbo")
+          # Crear análisis de accesibilidad basado en reglas
+          echo "Analizando archivos: $FILES"
+          SUGGESTIONS=""
+          BASE_REF="${{ github.event.pull_request.base.ref }}"
+          git fetch origin $BASE_REF || { echo "git fetch failed"; exit 1; }
+          MERGE_BASE=$(git merge-base origin/$BASE_REF HEAD) || { echo "git merge-base failed"; exit 1; }
           
-          for MODEL in "${MODELS[@]}"; do
-            echo "Trying model: $MODEL"
-            PAYLOAD=$(jq -Rs --arg model "$MODEL" '{model: $model, messages: [{role: "user", content: .}]}' < prompt.txt)
-            RESPONSE=$(curl -s https://models.github.ai/inference/chat/completions \
-              -H "Authorization: Bearer $GITHUB_TOKEN" \
-              -H "Content-Type: application/json" \
-              -d "$PAYLOAD")
-            
-            echo "$RESPONSE" > ai-response.json
-            
-            # Check if the response contains an error about model access
-            if echo "$RESPONSE" | jq -e '.error.message | contains("No access to model")' > /dev/null 2>&1; then
-              echo "Model $MODEL not accessible, trying next model..."
+          # Analizar cada archivo modificado
+          for FILE in $(echo $FILES | tr ',' ' '); do
+            if [ ! -f "$FILE" ]; then
               continue
-            else
-              echo "Successfully used model: $MODEL"
-              break
+            fi
+            
+            echo "Analizando: $FILE"
+            DIFF=$(git diff $MERGE_BASE..HEAD -- "$FILE")
+            
+            # Verificar problemas de accesibilidad comunes
+            if echo "$DIFF" | grep -q "img.*src" && ! echo "$DIFF" | grep -q "alt="; then
+              SUGGESTIONS="$SUGGESTIONS\n• ⚠️ **Imagen sin texto alternativo**: Se detectó una imagen sin atributo \`alt\` en \`$FILE\`. Agregar texto alternativo para accesibilidad."
+            fi
+            
+            if echo "$DIFF" | grep -q "<button" && ! echo "$DIFF" | grep -q "aria-label\|aria-describedby"; then
+              SUGGESTIONS="$SUGGESTIONS\n• 🔘 **Botón sin etiqueta accesible**: Considerar agregar \`aria-label\` o \`aria-describedby\` en botones en \`$FILE\`."
+            fi
+            
+            if echo "$DIFF" | grep -q "<input" && ! echo "$DIFF" | grep -q "aria-label\|id.*for="; then
+              SUGGESTIONS="$SUGGESTIONS\n• 📝 **Input sin etiqueta**: Verificar que los inputs en \`$FILE\` tengan etiquetas asociadas (\`<label for=\"...\">\` o \`aria-label\`)."
+            fi
+            
+            if echo "$DIFF" | grep -q "color:" && ! echo "$DIFF" | grep -q "background"; then
+              SUGGESTIONS="$SUGGESTIONS\n• 🎨 **Contraste de color**: Verificar que el contraste de colores en \`$FILE\` cumpla con WCAG 2.1 AA (4.5:1 para texto normal)."
+            fi
+            
+            if echo "$DIFF" | grep -q "position.*fixed\|position.*absolute" && ! echo "$DIFF" | grep -q "z-index"; then
+              SUGGESTIONS="$SUGGESTIONS\n• 📱 **Posicionamiento**: Elementos con posición fija/absoluta en \`$FILE\` - verificar que no interfieran con la navegación por teclado."
+            fi
+            
+            if echo "$DIFF" | grep -q "onClick\|click" && ! echo "$DIFF" | grep -q "onKeyDown\|onKeyPress"; then
+              SUGGESTIONS="$SUGGESTIONS\n• ⌨️ **Navegación por teclado**: Elementos clickeables en \`$FILE\` deberían ser accesibles por teclado (Enter/Space)."
+            fi
+            
+            if echo "$DIFF" | grep -q "<div.*click\|<span.*click" && ! echo "$DIFF" | grep -q "role=\|tabindex="; then
+              SUGGESTIONS="$SUGGESTIONS\n• 🎯 **Elementos interactivos**: Divs/spans clickeables en \`$FILE\` deberían tener \`role\` y \`tabindex\` apropiados."
+            fi
+            
+            if echo "$DIFF" | grep -q "font-size.*px" && echo "$DIFF" | grep -oE "font-size:[[:space:]]*[0-9]+px" | grep -qE "font-size:[[:space:]]*([1-9]|1[0-3])px"; then
+              SUGGESTIONS="$SUGGESTIONS\n• 📏 **Tamaño de fuente**: Se detectó texto muy pequeño en \`$FILE\`. Considerar usar al menos 14px para legibilidad."
             fi
           done
+          
+          # Si no hay sugerencias, crear un mensaje positivo
+          if [ -z "$SUGGESTIONS" ]; then
+            SUGGESTIONS="✅ **¡Excelente!** No se detectaron problemas obvios de accesibilidad en los archivos modificados."
+          fi
+          
+          # Crear respuesta JSON
+          echo "{" > analysis.json
+          echo "  \"suggestions\": [" >> analysis.json
+          echo "    \"## 🔍 Análisis de UX y Accesibilidad\"," >> analysis.json
+          echo "    \"\"," >> analysis.json
+          echo -e "    \"$SUGGESTIONS\"," >> analysis.json
+          echo "    \"\"," >> analysis.json
+          echo "    \"### 📋 Checklist de Accesibilidad WCAG 2.1 AA:\"," >> analysis.json
+          echo "    \"- [ ] Contraste de color mínimo 4.5:1 (texto normal)\"," >> analysis.json
+          echo "    \"- [ ] Todos los elementos interactivos son accesibles por teclado\"," >> analysis.json
+          echo "    \"- [ ] Imágenes tienen texto alternativo descriptivo\"," >> analysis.json
+          echo "    \"- [ ] Formularios tienen etiquetas apropiadas\"," >> analysis.json
+          echo "    \"- [ ] Elementos focuseables tienen indicadores visuales\"," >> analysis.json
+          echo "    \"- [ ] Estructura semántica HTML correcta\"," >> analysis.json
+          echo "    \"\"," >> analysis.json
+          echo "    \"*Análisis automatizado - Revisar manualmente para verificación completa.*\"" >> analysis.json
+          echo "  ]" >> analysis.json
+          echo "}" >> analysis.json
 
-      - name: Comment AI suggestions on PR
+      - name: Comment UX and Accessibility Analysis on PR
         uses: actions/github-script@v7
         with:
           script: |
             const fs = require('fs');
-            let message = 'No AI suggestions could be generated.';
+            let message = 'No se pudo generar el análisis de accesibilidad.';
             try {
-              const body = fs.readFileSync('ai-response.json', 'utf8');
+              const body = fs.readFileSync('analysis.json', 'utf8');
               const parsed = JSON.parse(body);
-              if (parsed && Array.isArray(parsed.choices) && parsed.choices.length > 0 && parsed.choices[0].message && parsed.choices[0].message.content) {
-                message = parsed.choices[0].message.content;
-              } else if (parsed && parsed.error && parsed.error.message) {
-                message = `AI API error: ${parsed.error.message}`;
+              if (parsed && Array.isArray(parsed.suggestions)) {
+                message = parsed.suggestions.join('\n');
               } else {
-                message = 'AI response was empty or malformed.';
+                message = 'El análisis no pudo completarse correctamente.';
               }
             } catch (e) {
-              message = `Error parsing AI response: ${e.message}`;
+              message = `Error procesando el análisis: ${e.message}`;
             }
+            
             github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
-              body: `🧠 **AI Suggestions for UX and Accessibility**:\n\n${message}`
+              body: `🚀 **Análisis de UX y Accesibilidad**\n\n${message}\n\n---\n*Generado automáticamente por GitHub Actions*`
             });
