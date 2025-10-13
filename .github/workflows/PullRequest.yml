@@ -9,7 +9,7 @@ on:
 jobs:
 
   ia-ux-models-review:
-    runs-on: ubuntu-latest # Changed from self-hosted for testing
+    runs-on: self-hosted
     timeout-minutes: 10
     permissions:
       contents: read
@@ -238,18 +238,55 @@ jobs:
             exit 0
           fi
           
-          # Call API with timeout and error handling
-          RESPONSE=$(timeout 30s curl -s --fail \
+          # Debug: Show token availability (without exposing the token)
+          if [ -z "$GITHUB_TOKEN" ]; then
+            echo "Error: GITHUB_TOKEN not available"
+            echo '{"error": {"message": "GITHUB_TOKEN not available"}}' > ai-response.json
+            exit 0
+          else
+            echo "GitHub token is available (length: ${#GITHUB_TOKEN})"
+          fi
+          
+          # Debug: Show API endpoint and headers (without sensitive data)
+          echo "API Endpoint: https://models.github.ai/inference/chat/completions"
+          echo "Model: openai/gpt-4o"
+          echo "Prompt size: $(wc -c < prompt.txt) characters"
+          
+          # Call API with better error handling and logging
+          HTTP_CODE=$(curl -s -w "%{http_code}" -o response_body.json \
             https://models.github.ai/inference/chat/completions \
             -H "Authorization: Bearer $GITHUB_TOKEN" \
             -H "Content-Type: application/json" \
-            -d "$PAYLOAD" 2>/dev/null)
+            -H "User-Agent: GitHub-Actions-Self-Hosted" \
+            -d "$PAYLOAD")
           
-          if [ $? -ne 0 ] || [ -z "$RESPONSE" ]; then
-            echo "Error: API call failed or timed out"
-            echo '{"error": {"message": "GitHub Models API call failed or timed out"}}' > ai-response.json
+          echo "HTTP Status Code: $HTTP_CODE"
+          
+          if [ "$HTTP_CODE" = "200" ]; then
+            echo "✅ API call successful"
+            mv response_body.json ai-response.json
           else
-            echo "$RESPONSE" > ai-response.json
+            echo "❌ API call failed with HTTP $HTTP_CODE"
+            echo "Response body:"
+            cat response_body.json 2>/dev/null || echo "No response body"
+            
+            # Create error response based on HTTP code
+            case $HTTP_CODE in
+              401)
+                ERROR_MSG="Authentication failed. Token may be invalid or expired."
+                ;;
+              403)
+                ERROR_MSG="Access forbidden. Check if GitHub Models API is enabled for this repository."
+                ;;
+              429)
+                ERROR_MSG="Rate limit exceeded. Please try again later."
+                ;;
+              *)
+                ERROR_MSG="API call failed with HTTP $HTTP_CODE. Check GitHub Models API availability."
+                ;;
+            esac
+            
+            echo "{\"error\": {\"message\": \"$ERROR_MSG\", \"http_code\": \"$HTTP_CODE\"}}" > ai-response.json
           fi
 
       - name: Comment AI suggestions on PR
