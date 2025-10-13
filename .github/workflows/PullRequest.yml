@@ -128,23 +128,16 @@ jobs:
           PROMPT_B64=$(base64 < prompt.txt)
           echo "prompt_b64=$PROMPT_B64" >> $GITHUB_OUTPUT
 
+      - name: Make analysis script executable
+        run: chmod +x .github/scripts/analyze-accessibility.sh
+
       - name: Analyze UX and Accessibility Issues
         run: |
           FILES="${{ steps.changed.outputs.files }}"
-          if [ -z "$FILES" ]; then
-            echo "No UX/Accessibility related files changed in this PR." > analysis.txt
-            exit 0
-          fi
-          
-          echo "🔍 Analyzing UX and Accessibility issues in changed files..."
-          SUGGESTIONS=""
-          CRITICAL_ISSUES=""
-          WARNING_ISSUES=""
-          INFO_ISSUES=""
-          
           BASE_REF="${{ github.event.pull_request.base.ref }}"
           git fetch origin $BASE_REF || { echo "git fetch failed"; exit 1; }
-          MERGE_BASE=$(git merge-base origin/$BASE_REF HEAD) || { echo "git merge-base failed"; exit 1; }
+          
+          ./.github/scripts/analyze-accessibility.sh "$FILES" "$BASE_REF"
           
           # Analizar cada archivo modificado
           for FILE in $(echo $FILES | tr ',' ' '); do
