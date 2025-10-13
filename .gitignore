@@ -26,3 +26,12 @@
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# GitHub Actions Runner (local)
+/actions-runner/
+actions-runner-*.tar.gz
+.runner
+.credentials
+.credentials_rsaparams
+
+# Runner management scripts are tracked, but runner data is not
