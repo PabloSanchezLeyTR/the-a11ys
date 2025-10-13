@@ -102,6 +102,11 @@ jobs:
                 echo "**WCAG:** 4.1.2 Name, Role, Value (Level A)" >> analysis-result.txt
                 echo "**Details:** Found $EMPTY_BUTTONS button elements without discernible text or accessible names" >> analysis-result.txt
                 echo "" >> analysis-result.txt
+                echo "**Examples found:**" >> analysis-result.txt
+                echo '```html' >> analysis-result.txt
+                echo "$CONTENT" | grep -o "<button[^>]*></button>\|<button[^>]*> *</button>\|<button[^>]*><span></span></button>\|<button[^>]*><img[^>]*/></button>" | head -3 >> analysis-result.txt
+                echo '```' >> analysis-result.txt
+                echo "" >> analysis-result.txt
                 ISSUE_COUNT=$((ISSUE_COUNT + 1))
                 CRITICAL_ISSUES=$((CRITICAL_ISSUES + $EMPTY_BUTTONS))
                 HAS_ISSUES=true
@@ -113,6 +118,11 @@ jobs:
                 echo "### 🔴 ${ISSUE_COUNT}. Images Missing Alt Attributes ($IMGS_WITHOUT_ALT found) (\`$f\`)" >> analysis-result.txt
                 echo "**WCAG:** 1.1.1 Non-text Content (Level A)" >> analysis-result.txt
                 echo "**Details:** Found $IMGS_WITHOUT_ALT image elements without alt attributes" >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                echo "**Examples found:**" >> analysis-result.txt
+                echo '```html' >> analysis-result.txt
+                echo "$CONTENT" | grep -o "<img[^>]*src[^>]*>" | grep -v "alt=" | head -3 >> analysis-result.txt
+                echo '```' >> analysis-result.txt
                 echo "" >> analysis-result.txt
                 ISSUE_COUNT=$((ISSUE_COUNT + 1))
                 CRITICAL_ISSUES=$((CRITICAL_ISSUES + $IMGS_WITHOUT_ALT))
@@ -128,6 +138,11 @@ jobs:
                 echo "**WCAG:** 1.3.1 Info and Relationships (Level A)" >> analysis-result.txt
                 echo "**Details:** Found $ACTUAL_UNLABELED input elements without associated labels" >> analysis-result.txt
                 echo "" >> analysis-result.txt
+                echo "**Examples found:**" >> analysis-result.txt
+                echo '```html' >> analysis-result.txt
+                echo "$CONTENT" | grep -oE "<input[^>]*(type=\"(text|email|password|tel|url|search|number|date|time)\")[^>]*>" | head -3 >> analysis-result.txt
+                echo '```' >> analysis-result.txt
+                echo "" >> analysis-result.txt
                 ISSUE_COUNT=$((ISSUE_COUNT + 1))
                 CRITICAL_ISSUES=$((CRITICAL_ISSUES + $ACTUAL_UNLABELED))
                 HAS_ISSUES=true
@@ -142,6 +157,11 @@ jobs:
                 echo "**WCAG:** 2.1.1 Keyboard (Level A)" >> analysis-result.txt
                 echo "**Details:** Found $MISSING_KEYBOARD elements with onclick but no keyboard event handlers" >> analysis-result.txt
                 echo "" >> analysis-result.txt
+                echo "**Examples found:**" >> analysis-result.txt
+                echo '```html' >> analysis-result.txt
+                echo "$CONTENT" | grep -o "<[^>]*onclick=[^>]*>" | head -3 >> analysis-result.txt
+                echo '```' >> analysis-result.txt
+                echo "" >> analysis-result.txt
                 ISSUE_COUNT=$((ISSUE_COUNT + 1))
                 CRITICAL_ISSUES=$((CRITICAL_ISSUES + $MISSING_KEYBOARD))
                 HAS_ISSUES=true
@@ -154,6 +174,11 @@ jobs:
                 echo "**Standard:** Thomson Reuters Design System Policy" >> analysis-result.txt
                 echo "**Details:** Found $NON_SAFFRON_ELEMENTS regular components that should use Saffron equivalents" >> analysis-result.txt
                 echo "" >> analysis-result.txt
+                echo "**Examples found:**" >> analysis-result.txt
+                echo '```html' >> analysis-result.txt
+                echo "$CONTENT" | grep -oE "<(button|input|select|textarea)[^>]*class=\"[^\"]*regular[^\"]*\"[^>]*>" | head -3 >> analysis-result.txt
+                echo '```' >> analysis-result.txt
+                echo "" >> analysis-result.txt
                 ISSUE_COUNT=$((ISSUE_COUNT + 1))
                 WARNING_ISSUES=$((WARNING_ISSUES + $NON_SAFFRON_ELEMENTS))
                 HAS_ISSUES=true
@@ -164,9 +189,14 @@ jobs:
               ARIA_LABELED=$(echo "$CONTENT" | grep -c "aria-label\|aria-labelledby")
               MISSING_ARIA_LABELS=$((ARIA_ELEMENTS > ARIA_LABELED ? ARIA_ELEMENTS - ARIA_LABELED : 0))
               if [ "$MISSING_ARIA_LABELS" -gt 0 ]; then
-                echo "### � ${ISSUE_COUNT}. ARIA Elements Without Accessible Names ($MISSING_ARIA_LABELS found) (\`$f\`)" >> analysis-result.txt
+                echo "### 🔴 ${ISSUE_COUNT}. ARIA Elements Without Accessible Names ($MISSING_ARIA_LABELS found) (\`$f\`)" >> analysis-result.txt
                 echo "**WCAG:** 4.1.2 Name, Role, Value (Level A)" >> analysis-result.txt
                 echo "**Details:** Found $MISSING_ARIA_LABELS ARIA role elements without accessible names" >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                echo "**Examples found:**" >> analysis-result.txt
+                echo '```html' >> analysis-result.txt
+                echo "$CONTENT" | grep -oE "<[^>]*role=\"(button|link|textbox|combobox|listbox|slider|progressbar|tab|tabpanel|dialog|alertdialog|menu|menuitem)\"[^>]*>" | head -3 >> analysis-result.txt
+                echo '```' >> analysis-result.txt
                 echo "" >> analysis-result.txt
                 ISSUE_COUNT=$((ISSUE_COUNT + 1))
                 CRITICAL_ISSUES=$((CRITICAL_ISSUES + $MISSING_ARIA_LABELS))
