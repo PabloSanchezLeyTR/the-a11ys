@@ -95,29 +95,80 @@ jobs:
               echo "🔍 Analyzing file: $f" >&2
               echo "📊 File size: $(wc -l < "$f") lines" >&2
             
-              # 1. Empty buttons without accessible names (CRITICAL)
-              EMPTY_BUTTONS=$(echo "$CONTENT" | grep -o "<button[^>]*></button>\|<button[^>]*> *</button>\|<button[^>]*><span></span></button>\|<button[^>]*><img[^>]*/></button>" | wc -l)
-              if [ "$EMPTY_BUTTONS" -gt 0 ]; then
-                echo "### 🔴 ${ISSUE_COUNT}. Empty Buttons Without Accessible Names ($EMPTY_BUTTONS found) (\`$f\`)" >> analysis-result.txt
+              # 1A. Completely Empty Buttons (CRITICAL)
+              COMPLETELY_EMPTY_BUTTONS=$(echo "$CONTENT" | grep -o "<button[^>]*></button>" | wc -l)
+              if [ "$COMPLETELY_EMPTY_BUTTONS" -gt 0 ]; then
+                echo "### 🔴 ${ISSUE_COUNT}. Completely Empty Button Elements ($COMPLETELY_EMPTY_BUTTONS found) (\`$f\`)" >> analysis-result.txt
                 echo "**WCAG:** 4.1.2 Name, Role, Value (Level A)" >> analysis-result.txt
-                echo "**Details:** Found $EMPTY_BUTTONS button elements without discernible text or accessible names" >> analysis-result.txt
+                echo "**Details:** Found $COMPLETELY_EMPTY_BUTTONS button elements with no content whatsoever" >> analysis-result.txt
                 echo "" >> analysis-result.txt
                 echo "**Examples found:**" >> analysis-result.txt
                 echo '```html' >> analysis-result.txt
-                echo "$CONTENT" | grep -o "<button[^>]*></button>\|<button[^>]*> *</button>\|<button[^>]*><span></span></button>\|<button[^>]*><img[^>]*/></button>" | head -3 >> analysis-result.txt
+                echo "$CONTENT" | grep -o "<button[^>]*></button>" | head -3 >> analysis-result.txt
                 echo '```' >> analysis-result.txt
                 echo "" >> analysis-result.txt
                 ISSUE_COUNT=$((ISSUE_COUNT + 1))
-                CRITICAL_ISSUES=$((CRITICAL_ISSUES + $EMPTY_BUTTONS))
+                CRITICAL_ISSUES=$((CRITICAL_ISSUES + $COMPLETELY_EMPTY_BUTTONS))
                 HAS_ISSUES=true
               fi
               
-              # 2. Images without alt attributes (CRITICAL)
-              IMGS_WITHOUT_ALT=$(echo "$CONTENT" | grep -o "<img[^>]*src[^>]*>" | grep -v "alt=" | wc -l)
-              if [ "$IMGS_WITHOUT_ALT" -gt 0 ]; then
-                echo "### 🔴 ${ISSUE_COUNT}. Images Missing Alt Attributes ($IMGS_WITHOUT_ALT found) (\`$f\`)" >> analysis-result.txt
+              # 1B. Buttons with Only Whitespace (CRITICAL)
+              WHITESPACE_BUTTONS=$(echo "$CONTENT" | grep -o "<button[^>]*> *</button>" | wc -l)
+              if [ "$WHITESPACE_BUTTONS" -gt 0 ]; then
+                echo "### 🔴 ${ISSUE_COUNT}. Buttons Containing Only Whitespace ($WHITESPACE_BUTTONS found) (\`$f\`)" >> analysis-result.txt
+                echo "**WCAG:** 4.1.2 Name, Role, Value (Level A)" >> analysis-result.txt
+                echo "**Details:** Found $WHITESPACE_BUTTONS button elements containing only spaces or empty content" >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                echo "**Examples found:**" >> analysis-result.txt
+                echo '```html' >> analysis-result.txt
+                echo "$CONTENT" | grep -o "<button[^>]*> *</button>" | head -3 >> analysis-result.txt
+                echo '```' >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                ISSUE_COUNT=$((ISSUE_COUNT + 1))
+                CRITICAL_ISSUES=$((CRITICAL_ISSUES + $WHITESPACE_BUTTONS))
+                HAS_ISSUES=true
+              fi
+              
+              # 1C. Buttons with Empty Spans (CRITICAL)
+              EMPTY_SPAN_BUTTONS=$(echo "$CONTENT" | grep -o "<button[^>]*><span></span></button>" | wc -l)
+              if [ "$EMPTY_SPAN_BUTTONS" -gt 0 ]; then
+                echo "### 🔴 ${ISSUE_COUNT}. Buttons with Empty Span Elements ($EMPTY_SPAN_BUTTONS found) (\`$f\`)" >> analysis-result.txt
+                echo "**WCAG:** 4.1.2 Name, Role, Value (Level A)" >> analysis-result.txt
+                echo "**Details:** Found $EMPTY_SPAN_BUTTONS button elements containing only empty span tags" >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                echo "**Examples found:**" >> analysis-result.txt
+                echo '```html' >> analysis-result.txt
+                echo "$CONTENT" | grep -o "<button[^>]*><span></span></button>" | head -3 >> analysis-result.txt
+                echo '```' >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                ISSUE_COUNT=$((ISSUE_COUNT + 1))
+                CRITICAL_ISSUES=$((CRITICAL_ISSUES + $EMPTY_SPAN_BUTTONS))
+                HAS_ISSUES=true
+              fi
+              
+              # 1D. Buttons with Images Without Alt Text (CRITICAL)
+              IMG_BUTTONS_NO_ALT=$(echo "$CONTENT" | grep -o "<button[^>]*><img[^>]*/></button>" | wc -l)
+              if [ "$IMG_BUTTONS_NO_ALT" -gt 0 ]; then
+                echo "### 🔴 ${ISSUE_COUNT}. Buttons with Images Missing Alt Text ($IMG_BUTTONS_NO_ALT found) (\`$f\`)" >> analysis-result.txt
+                echo "**WCAG:** 1.1.1 Non-text Content + 4.1.2 Name, Role, Value (Level A)" >> analysis-result.txt
+                echo "**Details:** Found $IMG_BUTTONS_NO_ALT button elements containing images without alt attributes" >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                echo "**Examples found:**" >> analysis-result.txt
+                echo '```html' >> analysis-result.txt
+                echo "$CONTENT" | grep -o "<button[^>]*><img[^>]*/></button>" | head -3 >> analysis-result.txt
+                echo '```' >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                ISSUE_COUNT=$((ISSUE_COUNT + 1))
+                CRITICAL_ISSUES=$((CRITICAL_ISSUES + $IMG_BUTTONS_NO_ALT))
+                HAS_ISSUES=true
+              fi
+              
+              # 2A. Images Completely Missing Alt Attributes (CRITICAL)
+              IMGS_NO_ALT=$(echo "$CONTENT" | grep -o "<img[^>]*src[^>]*>" | grep -v "alt=" | wc -l)
+              if [ "$IMGS_NO_ALT" -gt 0 ]; then
+                echo "### 🔴 ${ISSUE_COUNT}. Images Completely Missing Alt Attributes ($IMGS_NO_ALT found) (\`$f\`)" >> analysis-result.txt
                 echo "**WCAG:** 1.1.1 Non-text Content (Level A)" >> analysis-result.txt
-                echo "**Details:** Found $IMGS_WITHOUT_ALT image elements without alt attributes" >> analysis-result.txt
+                echo "**Details:** Found $IMGS_NO_ALT image elements with no alt attribute whatsoever" >> analysis-result.txt
                 echo "" >> analysis-result.txt
                 echo "**Examples found:**" >> analysis-result.txt
                 echo '```html' >> analysis-result.txt
@@ -125,45 +176,198 @@ jobs:
                 echo '```' >> analysis-result.txt
                 echo "" >> analysis-result.txt
                 ISSUE_COUNT=$((ISSUE_COUNT + 1))
-                CRITICAL_ISSUES=$((CRITICAL_ISSUES + $IMGS_WITHOUT_ALT))
+                CRITICAL_ISSUES=$((CRITICAL_ISSUES + $IMGS_NO_ALT))
                 HAS_ISSUES=true
               fi
               
-              # 3. Form inputs without labels (CRITICAL)
-              UNLABELED_INPUTS=$(echo "$CONTENT" | grep -oE "<input[^>]*(type=\"(text|email|password|tel|url|search|number|date|time)\")" | wc -l)
-              LABELED_INPUTS=$(echo "$CONTENT" | grep -c "aria-label\|aria-labelledby\|<label")
-              ACTUAL_UNLABELED=$((UNLABELED_INPUTS > LABELED_INPUTS ? UNLABELED_INPUTS - LABELED_INPUTS : 0))
-              if [ "$ACTUAL_UNLABELED" -gt 0 ]; then
-                echo "### 🔴 ${ISSUE_COUNT}. Form Inputs Without Labels ($ACTUAL_UNLABELED found) (\`$f\`)" >> analysis-result.txt
+              # 2B. Images with Empty Alt Attributes (CRITICAL)
+              IMGS_EMPTY_ALT=$(echo "$CONTENT" | grep -o "<img[^>]*alt=\"\"[^>]*>" | wc -l)
+              if [ "$IMGS_EMPTY_ALT" -gt 0 ]; then
+                echo "### 🔴 ${ISSUE_COUNT}. Images with Empty Alt Attributes ($IMGS_EMPTY_ALT found) (\`$f\`)" >> analysis-result.txt
+                echo "**WCAG:** 1.1.1 Non-text Content (Level A)" >> analysis-result.txt
+                echo "**Details:** Found $IMGS_EMPTY_ALT image elements with empty alt=\"\" (should have descriptive text or be marked decorative)" >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                echo "**Examples found:**" >> analysis-result.txt
+                echo '```html' >> analysis-result.txt
+                echo "$CONTENT" | grep -o "<img[^>]*alt=\"\"[^>]*>" | head -3 >> analysis-result.txt
+                echo '```' >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                ISSUE_COUNT=$((ISSUE_COUNT + 1))
+                CRITICAL_ISSUES=$((CRITICAL_ISSUES + $IMGS_EMPTY_ALT))
+                HAS_ISSUES=true
+              fi
+              
+              # 2C. Images with Whitespace-Only Alt Attributes (CRITICAL)
+              IMGS_WHITESPACE_ALT=$(echo "$CONTENT" | grep -o "<img[^>]*alt=\" *\"[^>]*>\|<img[^>]*alt=\"   \"[^>]*>" | wc -l)
+              if [ "$IMGS_WHITESPACE_ALT" -gt 0 ]; then
+                echo "### 🔴 ${ISSUE_COUNT}. Images with Whitespace-Only Alt Text ($IMGS_WHITESPACE_ALT found) (\`$f\`)" >> analysis-result.txt
+                echo "**WCAG:** 1.1.1 Non-text Content (Level A)" >> analysis-result.txt
+                echo "**Details:** Found $IMGS_WHITESPACE_ALT image elements with alt attributes containing only spaces" >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                echo "**Examples found:**" >> analysis-result.txt
+                echo '```html' >> analysis-result.txt
+                echo "$CONTENT" | grep -o "<img[^>]*alt=\" *\"[^>]*>\|<img[^>]*alt=\"   \"[^>]*>" | head -3 >> analysis-result.txt
+                echo '```' >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                ISSUE_COUNT=$((ISSUE_COUNT + 1))
+                CRITICAL_ISSUES=$((CRITICAL_ISSUES + $IMGS_WHITESPACE_ALT))
+                HAS_ISSUES=true
+              fi
+              
+              # 3A. Text Inputs Without Labels (CRITICAL)
+              TEXT_INPUTS_NO_LABEL=$(echo "$CONTENT" | grep -o "<input[^>]*type=\"text\"[^>]*>" | grep -v "aria-label\|aria-labelledby" | wc -l)
+              if [ "$TEXT_INPUTS_NO_LABEL" -gt 0 ]; then
+                echo "### 🔴 ${ISSUE_COUNT}. Text Input Fields Without Labels ($TEXT_INPUTS_NO_LABEL found) (\`$f\`)" >> analysis-result.txt
                 echo "**WCAG:** 1.3.1 Info and Relationships (Level A)" >> analysis-result.txt
-                echo "**Details:** Found $ACTUAL_UNLABELED input elements without associated labels" >> analysis-result.txt
+                echo "**Details:** Found $TEXT_INPUTS_NO_LABEL text input elements without accessible labels" >> analysis-result.txt
                 echo "" >> analysis-result.txt
                 echo "**Examples found:**" >> analysis-result.txt
                 echo '```html' >> analysis-result.txt
-                echo "$CONTENT" | grep -oE "<input[^>]*(type=\"(text|email|password|tel|url|search|number|date|time)\")[^>]*>" | head -3 >> analysis-result.txt
+                echo "$CONTENT" | grep -o "<input[^>]*type=\"text\"[^>]*>" | grep -v "aria-label\|aria-labelledby" | head -3 >> analysis-result.txt
                 echo '```' >> analysis-result.txt
                 echo "" >> analysis-result.txt
                 ISSUE_COUNT=$((ISSUE_COUNT + 1))
-                CRITICAL_ISSUES=$((CRITICAL_ISSUES + $ACTUAL_UNLABELED))
+                CRITICAL_ISSUES=$((CRITICAL_ISSUES + $TEXT_INPUTS_NO_LABEL))
                 HAS_ISSUES=true
               fi
               
-              # 4. Interactive elements without keyboard support (CRITICAL)
-              ONCLICK_ELEMENTS=$(echo "$CONTENT" | grep -o "onclick=" | wc -l)
-              KEYBOARD_ELEMENTS=$(echo "$CONTENT" | grep -oE "(onkeydown|onkeypress|onkeyup|tabindex)" | wc -l)
-              MISSING_KEYBOARD=$((ONCLICK_ELEMENTS > KEYBOARD_ELEMENTS ? ONCLICK_ELEMENTS - KEYBOARD_ELEMENTS : 0))
-              if [ "$MISSING_KEYBOARD" -gt 0 ]; then
-                echo "### 🔴 ${ISSUE_COUNT}. Interactive Elements Lack Keyboard Support ($MISSING_KEYBOARD found) (\`$f\`)" >> analysis-result.txt
-                echo "**WCAG:** 2.1.1 Keyboard (Level A)" >> analysis-result.txt
-                echo "**Details:** Found $MISSING_KEYBOARD elements with onclick but no keyboard event handlers" >> analysis-result.txt
+              # 3B. Email Inputs Without Labels (CRITICAL)
+              EMAIL_INPUTS_NO_LABEL=$(echo "$CONTENT" | grep -o "<input[^>]*type=\"email\"[^>]*>" | grep -v "aria-label\|aria-labelledby" | wc -l)
+              if [ "$EMAIL_INPUTS_NO_LABEL" -gt 0 ]; then
+                echo "### 🔴 ${ISSUE_COUNT}. Email Input Fields Without Labels ($EMAIL_INPUTS_NO_LABEL found) (\`$f\`)" >> analysis-result.txt
+                echo "**WCAG:** 1.3.1 Info and Relationships (Level A)" >> analysis-result.txt
+                echo "**Details:** Found $EMAIL_INPUTS_NO_LABEL email input elements without accessible labels" >> analysis-result.txt
                 echo "" >> analysis-result.txt
                 echo "**Examples found:**" >> analysis-result.txt
                 echo '```html' >> analysis-result.txt
-                echo "$CONTENT" | grep -o "<[^>]*onclick=[^>]*>" | head -3 >> analysis-result.txt
+                echo "$CONTENT" | grep -o "<input[^>]*type=\"email\"[^>]*>" | grep -v "aria-label\|aria-labelledby" | head -3 >> analysis-result.txt
                 echo '```' >> analysis-result.txt
                 echo "" >> analysis-result.txt
                 ISSUE_COUNT=$((ISSUE_COUNT + 1))
-                CRITICAL_ISSUES=$((CRITICAL_ISSUES + $MISSING_KEYBOARD))
+                CRITICAL_ISSUES=$((CRITICAL_ISSUES + $EMAIL_INPUTS_NO_LABEL))
+                HAS_ISSUES=true
+              fi
+              
+              # 3C. Password Inputs Without Labels (CRITICAL)
+              PASSWORD_INPUTS_NO_LABEL=$(echo "$CONTENT" | grep -o "<input[^>]*type=\"password\"[^>]*>" | grep -v "aria-label\|aria-labelledby" | wc -l)
+              if [ "$PASSWORD_INPUTS_NO_LABEL" -gt 0 ]; then
+                echo "### 🔴 ${ISSUE_COUNT}. Password Input Fields Without Labels ($PASSWORD_INPUTS_NO_LABEL found) (\`$f\`)" >> analysis-result.txt
+                echo "**WCAG:** 1.3.1 Info and Relationships (Level A)" >> analysis-result.txt
+                echo "**Details:** Found $PASSWORD_INPUTS_NO_LABEL password input elements without accessible labels" >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                echo "**Examples found:**" >> analysis-result.txt
+                echo '```html' >> analysis-result.txt
+                echo "$CONTENT" | grep -o "<input[^>]*type=\"password\"[^>]*>" | grep -v "aria-label\|aria-labelledby" | head -3 >> analysis-result.txt
+                echo '```' >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                ISSUE_COUNT=$((ISSUE_COUNT + 1))
+                CRITICAL_ISSUES=$((CRITICAL_ISSUES + $PASSWORD_INPUTS_NO_LABEL))
+                HAS_ISSUES=true
+              fi
+              
+              # 3D. Select Elements Without Labels (CRITICAL)
+              SELECT_NO_LABEL=$(echo "$CONTENT" | grep -o "<select[^>]*>" | wc -l)
+              SELECT_LABELED=$(echo "$CONTENT" | grep -c "<label[^>]*>.*<select\|aria-label.*<select\|aria-labelledby.*<select")
+              SELECT_UNLABELED=$((SELECT_NO_LABEL > SELECT_LABELED ? SELECT_NO_LABEL - SELECT_LABELED : 0))
+              if [ "$SELECT_UNLABELED" -gt 0 ]; then
+                echo "### 🔴 ${ISSUE_COUNT}. Select Dropdown Elements Without Labels ($SELECT_UNLABELED found) (\`$f\`)" >> analysis-result.txt
+                echo "**WCAG:** 1.3.1 Info and Relationships (Level A)" >> analysis-result.txt
+                echo "**Details:** Found $SELECT_UNLABELED select dropdown elements without accessible labels" >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                echo "**Examples found:**" >> analysis-result.txt
+                echo '```html' >> analysis-result.txt
+                echo "$CONTENT" | grep -o "<select[^>]*>" | head -3 >> analysis-result.txt
+                echo '```' >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                ISSUE_COUNT=$((ISSUE_COUNT + 1))
+                CRITICAL_ISSUES=$((CRITICAL_ISSUES + $SELECT_UNLABELED))
+                HAS_ISSUES=true
+              fi
+              
+              # 3E. Textarea Elements Without Labels (CRITICAL)
+              TEXTAREA_NO_LABEL=$(echo "$CONTENT" | grep -o "<textarea[^>]*>" | wc -l)
+              TEXTAREA_LABELED=$(echo "$CONTENT" | grep -c "<label[^>]*>.*<textarea\|aria-label.*<textarea\|aria-labelledby.*<textarea")
+              TEXTAREA_UNLABELED=$((TEXTAREA_NO_LABEL > TEXTAREA_LABELED ? TEXTAREA_NO_LABEL - TEXTAREA_LABELED : 0))
+              if [ "$TEXTAREA_UNLABELED" -gt 0 ]; then
+                echo "### 🔴 ${ISSUE_COUNT}. Textarea Elements Without Labels ($TEXTAREA_UNLABELED found) (\`$f\`)" >> analysis-result.txt
+                echo "**WCAG:** 1.3.1 Info and Relationships (Level A)" >> analysis-result.txt
+                echo "**Details:** Found $TEXTAREA_UNLABELED textarea elements without accessible labels" >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                echo "**Examples found:**" >> analysis-result.txt
+                echo '```html' >> analysis-result.txt
+                echo "$CONTENT" | grep -o "<textarea[^>]*>" | head -3 >> analysis-result.txt
+                echo '```' >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                ISSUE_COUNT=$((ISSUE_COUNT + 1))
+                CRITICAL_ISSUES=$((CRITICAL_ISSUES + $TEXTAREA_UNLABELED))
+                HAS_ISSUES=true
+              fi
+              
+              # 4A. Div Elements with Click Handlers (CRITICAL)
+              DIV_ONCLICK=$(echo "$CONTENT" | grep -o "<div[^>]*onclick=[^>]*>" | wc -l)
+              if [ "$DIV_ONCLICK" -gt 0 ]; then
+                echo "### 🔴 ${ISSUE_COUNT}. Clickable Div Elements Without Keyboard Support ($DIV_ONCLICK found) (\`$f\`)" >> analysis-result.txt
+                echo "**WCAG:** 2.1.1 Keyboard (Level A)" >> analysis-result.txt
+                echo "**Details:** Found $DIV_ONCLICK div elements with onclick handlers but no keyboard accessibility" >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                echo "**Examples found:**" >> analysis-result.txt
+                echo '```html' >> analysis-result.txt
+                echo "$CONTENT" | grep -o "<div[^>]*onclick=[^>]*>" | head -3 >> analysis-result.txt
+                echo '```' >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                ISSUE_COUNT=$((ISSUE_COUNT + 1))
+                CRITICAL_ISSUES=$((CRITICAL_ISSUES + $DIV_ONCLICK))
+                HAS_ISSUES=true
+              fi
+              
+              # 4B. Span Elements with Click Handlers (CRITICAL)
+              SPAN_ONCLICK=$(echo "$CONTENT" | grep -o "<span[^>]*onclick=[^>]*>" | wc -l)
+              if [ "$SPAN_ONCLICK" -gt 0 ]; then
+                echo "### 🔴 ${ISSUE_COUNT}. Clickable Span Elements Without Keyboard Support ($SPAN_ONCLICK found) (\`$f\`)" >> analysis-result.txt
+                echo "**WCAG:** 2.1.1 Keyboard (Level A)" >> analysis-result.txt
+                echo "**Details:** Found $SPAN_ONCLICK span elements with onclick handlers but no keyboard accessibility" >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                echo "**Examples found:**" >> analysis-result.txt
+                echo '```html' >> analysis-result.txt
+                echo "$CONTENT" | grep -o "<span[^>]*onclick=[^>]*>" | head -3 >> analysis-result.txt
+                echo '```' >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                ISSUE_COUNT=$((ISSUE_COUNT + 1))
+                CRITICAL_ISSUES=$((CRITICAL_ISSUES + $SPAN_ONCLICK))
+                HAS_ISSUES=true
+              fi
+              
+              # 4C. Elements with Button Role but No Keyboard Support (CRITICAL)
+              BUTTON_ROLE_NO_KEYBOARD=$(echo "$CONTENT" | grep -o "role=\"button\"[^>]*onclick=" | grep -v "onkeydown\|onkeypress\|tabindex" | wc -l)
+              if [ "$BUTTON_ROLE_NO_KEYBOARD" -gt 0 ]; then
+                echo "### 🔴 ${ISSUE_COUNT}. Button Role Elements Without Keyboard Support ($BUTTON_ROLE_NO_KEYBOARD found) (\`$f\`)" >> analysis-result.txt
+                echo "**WCAG:** 2.1.1 Keyboard + 4.1.2 Name, Role, Value (Level A)" >> analysis-result.txt
+                echo "**Details:** Found $BUTTON_ROLE_NO_KEYBOARD elements with button role but missing keyboard event handlers" >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                echo "**Examples found:**" >> analysis-result.txt
+                echo '```html' >> analysis-result.txt
+                echo "$CONTENT" | grep -o "<[^>]*role=\"button\"[^>]*onclick=[^>]*>" | grep -v "onkeydown\|onkeypress\|tabindex" | head -3 >> analysis-result.txt
+                echo '```' >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                ISSUE_COUNT=$((ISSUE_COUNT + 1))
+                CRITICAL_ISSUES=$((CRITICAL_ISSUES + $BUTTON_ROLE_NO_KEYBOARD))
+                HAS_ISSUES=true
+              fi
+              
+              # 4D. Links with JavaScript Handlers Instead of Href (CRITICAL)
+              JS_VOID_LINKS=$(echo "$CONTENT" | grep -o "<a[^>]*href=\"javascript:void(0)\"[^>]*>" | wc -l)
+              if [ "$JS_VOID_LINKS" -gt 0 ]; then
+                echo "### 🔴 ${ISSUE_COUNT}. Links Using JavaScript Void Instead of Proper Href ($JS_VOID_LINKS found) (\`$f\`)" >> analysis-result.txt
+                echo "**WCAG:** 2.1.1 Keyboard + 4.1.2 Name, Role, Value (Level A)" >> analysis-result.txt
+                echo "**Details:** Found $JS_VOID_LINKS link elements using javascript:void(0) instead of proper navigation" >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                echo "**Examples found:**" >> analysis-result.txt
+                echo '```html' >> analysis-result.txt
+                echo "$CONTENT" | grep -o "<a[^>]*href=\"javascript:void(0)\"[^>]*>" | head -3 >> analysis-result.txt
+                echo '```' >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                ISSUE_COUNT=$((ISSUE_COUNT + 1))
+                CRITICAL_ISSUES=$((CRITICAL_ISSUES + $JS_VOID_LINKS))
                 HAS_ISSUES=true
               fi
               
