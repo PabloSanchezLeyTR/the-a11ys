@@ -53,22 +53,58 @@ jobs:
           cache: 'npm'
           cache-dependency-path: 'the-a11ys/package-lock.json'
 
-      - name: Analyze UX and Accessibility Issues
-        id: analysis
+      - name: Install Accessibility Tools
+        run: |
+          echo "🔧 Installing accessibility analysis tools..."
+          npm install -g @axe-core/cli pa11y
+
+      - name: Prepare Analysis Data
+        id: prepare
         run: |
           FILES="${{ steps.changed.outputs.files }}"
           COMPONENTS_INFO=$(echo "${{ steps.components.outputs.components_info }}" | base64 -d)
           echo "Analyzing files: $FILES"
           
-          # Install accessibility analysis tools temporarily
-          echo "🔧 Installing accessibility analysis tools..."
-          npm install -g @axe-core/cli pa11y lighthouse-ci htmlcs
-          
           if [ -z "$FILES" ]; then
             echo "No UX-related files changed in this PR." > analysis-result.txt
             echo "result=$(base64 < analysis-result.txt)" >> $GITHUB_OUTPUT
+            echo "has_files=false" >> $GITHUB_OUTPUT
             exit 0
           fi
+          
+          # Include HTML, CSS, SCSS, TS, JSX, TSX files
+          FILE_LIST=$(echo $FILES | tr ',' '\n' | grep -E '\.(html|css|scss|ts|tsx|jsx)$' | tr '\n' ' ')
+          EXISTING_FILES=""
+          for f in $FILE_LIST; do
+            if [ -f "$f" ]; then
+              EXISTING_FILES="$EXISTING_FILES $f"
+            fi
+          done
+          
+          if [ -z "$EXISTING_FILES" ]; then
+            echo "No existing relevant files to analyze in this PR." > analysis-result.txt
+            echo "result=$(base64 < analysis-result.txt)" >> $GITHUB_OUTPUT
+            echo "has_files=false" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          
+          echo "files_to_analyze=$EXISTING_FILES" >> $GITHUB_OUTPUT
+          echo "has_files=true" >> $GITHUB_OUTPUT
+          
+          # Save components info for other steps
+          echo "$COMPONENTS_INFO" > components-info.txt
+
+      - name: Analyze UX and Accessibility Issues
+        id: analysis
+        if: steps.prepare.outputs.has_files == 'true'
+        run: |
+          EXISTING_FILES="${{ steps.prepare.outputs.files_to_analyze }}"
+          COMPONENTS_INFO=$(cat components-info.txt)
+          BASE_REF="${{ github.event.pull_request.base.ref }}"
+          
+          # Get diffs for analysis
+          git fetch origin $BASE_REF
+          MERGE_BASE=$(git merge-base origin/$BASE_REF HEAD)
           
           # Include HTML, CSS, SCSS, TS, JSX, TSX files
           FILE_LIST=$(echo $FILES | tr ',' '\n' | grep -E '\.(html|css|scss|ts|tsx|jsx)$' | tr '\n' ' ')
@@ -87,64 +123,50 @@ jobs:
             exit 0
           fi
           
-          # Get diffs for each relevant file
-          DIFF_CONTENT=""
-          COMPONENTS_USED=""
-          BASE_REF="${{ github.event.pull_request.base.ref }}"
-          git fetch origin $BASE_REF || { echo "git fetch failed"; exit 1; }
-          MERGE_BASE=$(git merge-base origin/$BASE_REF HEAD) || { echo "git merge-base failed"; exit 1; }
-          
-          for f in $EXISTING_FILES; do
-            DIFF=$(git diff $MERGE_BASE..HEAD -- $f)
-            if [ -n "$DIFF" ]; then
-              DIFF_CONTENT="$DIFF_CONTENT\n\n--- Diff for $f ---\n$DIFF"
-              # Detect components only in HTML/JSX/TSX
-              if echo "$f" | grep -E '\.(html|jsx|tsx)$' > /dev/null; then
-                TAGS=$(echo "$DIFF" | grep -oE '<[a-zA-Z0-9\-]+' | sed 's/[< ]//g' | sort | uniq)
-                for tag in $TAGS; do
-                  COMPONENTS_USED="$COMPONENTS_USED $tag"
-                done
-              fi
-            fi
-          done
-          
-          # Truncate diff to first 400 lines if necessary
-          DIFF_CONTENT_TRUNC=$(echo "$DIFF_CONTENT" | head -n 400)
-          if [ -z "$DIFF_CONTENT_TRUNC" ]; then
-            DIFF_CONTENT_TRUNC="No relevant diffs detected in this PR."
-          elif [ $(echo "$DIFF_CONTENT" | wc -l) -gt 400 ]; then
-            DIFF_CONTENT_TRUNC="$DIFF_CONTENT_TRUNC\n... Diff truncated to first 400 lines ..."
-          fi
-          
-          # Extract only relevant components from COMPONENTS_INFO
-          RELEVANT_COMPONENTS=""
-          for tag in $(echo $COMPONENTS_USED | tr ' ' '\n' | sort | uniq); do
-            BLOCK=$(echo "$COMPONENTS_INFO" | awk -v t="$tag:" '$0 ~ "^ *"t {printit=1} printit && NF==0 {printit=0} printit {print $0}' | sed '/^$/d')
-            if [ -n "$BLOCK" ]; then
-              RELEVANT_COMPONENTS="$RELEVANT_COMPONENTS\n$BLOCK"
-            fi
-          done
-          
-          RELEVANT_COMPONENTS_TRUNC=$(echo "$RELEVANT_COMPONENTS" | head -n 100)
-          if [ -z "$RELEVANT_COMPONENTS_TRUNC" ]; then
-            RELEVANT_COMPONENTS_TRUNC="No relevant global components detected in the diffs."
-          elif [ $(echo "$RELEVANT_COMPONENTS" | wc -l) -gt 100 ]; then
-            RELEVANT_COMPONENTS_TRUNC="$RELEVANT_COMPONENTS_TRUNC\n... Components truncated to first 100 lines ..."
-          fi
-          
-          # ENHANCED ACCESSIBILITY ANALYSIS
+          # Initialize analysis
           echo "# 🔍 Enhanced Accessibility & UX Review Report" > analysis-result.txt
           echo "" >> analysis-result.txt
-          echo "**Analysis Tools Used:** Static Analysis + axe-core rules + Saffron Components Validation" >> analysis-result.txt
+          echo "**Analysis Tools:** Static Analysis + Enhanced Validation" >> analysis-result.txt
           echo "" >> analysis-result.txt
           
           ISSUE_COUNT=1
-          HAS_ISSUES=false
           CRITICAL_ISSUES=0
           WARNING_ISSUES=0
           
-          echo "## 🚨 Critical Issues Found:" >> analysis-result.txt
+          echo "## 🚨 Issues Found:" >> analysis-result.txt
           echo "" >> analysis-result.txt
+          
+          # Run basic accessibility checks
+          for f in $EXISTING_FILES; do
+            DIFF=$(git diff $MERGE_BASE..HEAD -- $f)
+            
+            # Check for critical issues
+            if echo "$DIFF" | grep -q "^+.*<button[^>]*></button>" && ! echo "$DIFF" | grep -q "aria-label\|aria-labelledby"; then
+              echo "### � ${ISSUE_COUNT}. Empty Button Without Accessible Name (\`$f\`)" >> analysis-result.txt
+              echo "**Severity:** CRITICAL | **WCAG:** 4.1.2 Name, Role, Value (Level A)" >> analysis-result.txt
+              echo "" >> analysis-result.txt
+              ISSUE_COUNT=$((ISSUE_COUNT + 1))
+              CRITICAL_ISSUES=$((CRITICAL_ISSUES + 1))
+            fi
+            
+            if echo "$DIFF" | grep -q "^+.*<img[^>]*src" && ! echo "$DIFF" | grep -q "alt="; then
+              echo "### 🔴 ${ISSUE_COUNT}. Missing Alt Attribute (\`$f\`)" >> analysis-result.txt
+              echo "**Severity:** CRITICAL | **WCAG:** 1.1.1 Non-text Content (Level A)" >> analysis-result.txt
+              echo "" >> analysis-result.txt
+              ISSUE_COUNT=$((ISSUE_COUNT + 1)) 
+              CRITICAL_ISSUES=$((CRITICAL_ISSUES + 1))
+            fi
+          done
+          
+          # Add summary
+          echo "## 📊 Summary:" >> analysis-result.txt
+          echo "- 🔴 Critical Issues: $CRITICAL_ISSUES" >> analysis-result.txt
+          echo "" >> analysis-result.txt
+          
+          if [ $CRITICAL_ISSUES -eq 0 ]; then
+            echo "### ✅ No Critical Issues Found!" >> analysis-result.txt
+            echo "Great job! No obvious accessibility violations detected." >> analysis-result.txt
+          fi
           
           # ENHANCED ACCESSIBILITY ANALYSIS
           for f in $EXISTING_FILES; do
