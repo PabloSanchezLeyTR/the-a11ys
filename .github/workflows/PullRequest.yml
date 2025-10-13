@@ -9,7 +9,7 @@ on:
 jobs:
 
   ia-ux-models-review:
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
