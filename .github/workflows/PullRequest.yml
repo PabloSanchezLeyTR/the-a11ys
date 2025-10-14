@@ -1,4 +1,5 @@
-name: Code PR Quality Checks
+name: Pull Request Analysis
+
 on:
   pull_request:
     branches:
@@ -8,11 +9,11 @@ on:
 permissions:
   issues: write
   pull-requests: write
-  contents: read
 
 jobs:
+
   ia-ux-models-review:
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -23,411 +24,143 @@ jobs:
         id: changed
         run: |
           set -e
+          set -x
           BASE_REF="${{ github.event.pull_request.base.ref }}"
-          git fetch origin $BASE_REF
-          MERGE_BASE=$(git merge-base origin/$BASE_REF HEAD)
-          FILES=$(git diff --name-only $MERGE_BASE..HEAD | grep -E '\.(css|scss|html|js|ts|tsx|jsx)$' | paste -sd ',' - || echo "")
+          echo "BASE_REF: $BASE_REF"
+          git fetch origin $BASE_REF || { echo "git fetch failed"; exit 1; }
+          MERGE_BASE=$(git merge-base origin/$BASE_REF HEAD) || { echo "git merge-base failed"; exit 1; }
+          echo "MERGE_BASE: $MERGE_BASE"
+          FILES=$(git diff --name-only $MERGE_BASE..HEAD | grep -E '\.css$|\.scss$|\.less$|\.html$|\.js$|\.ts$|\.tsx$|\.jsx$' | paste -sd ',' -)
+          echo "Detected files: $FILES"
           echo "files=$FILES" >> $GITHUB_OUTPUT
 
       - name: Load global components definitions
         id: components
         run: |
           COMPONENTS_FILE=".github/global-components.yml"
-          if [ -f "$COMPONENTS_FILE" ]; then
-            COMPONENTS_CONTENT=$(cat "$COMPONENTS_FILE")
-            echo "components_info=$(echo -n "$COMPONENTS_CONTENT" | base64 -w 0)" >> $GITHUB_OUTPUT
-          else
-            echo "components_info=$(echo -n 'No global components defined.' | base64 -w 0)" >> $GITHUB_OUTPUT
-          fi
-
-      - name: Setup Node.js for accessibility tools
-        if: steps.changed.outputs.files != ''
-        uses: actions/setup-node@v4
-        with:
-          node-version: '18'
-
-      - name: Install Accessibility Tools
-        if: steps.changed.outputs.files != ''
-        run: |
-          echo "🔧 Installing comprehensive accessibility analysis tools..."
-          npm install -g @axe-core/cli pa11y lighthouse htmlhint stylelint
-          echo "✅ Accessibility tools installed successfully"
-
-      - name: Analyze UX and Accessibility Issues
-        id: analysis
-        run: |
-          FILES="${{ steps.changed.outputs.files }}"
-          
-          if [ -z "$FILES" ]; then
-            echo "No UX-related files changed in this PR." > analysis-result.txt
-            echo "result=$(base64 -w 0 < analysis-result.txt)" >> $GITHUB_OUTPUT
+          if [ ! -f "$COMPONENTS_FILE" ]; then
+            echo "No global components file found."
+            echo "components_info=$(echo -n 'No global components defined.' | base64)" >> $GITHUB_OUTPUT
             exit 0
           fi
-          
-          # Get base ref for comparison
-          BASE_REF="${{ github.event.pull_request.base.ref }}"
-          git fetch origin $BASE_REF
-          MERGE_BASE=$(git merge-base origin/$BASE_REF HEAD)
-          
-          # ACCESSIBILITY ANALYSIS
-          echo "# 🔍 Enhanced Accessibility Review Report" > analysis-result.txt
-          echo "" >> analysis-result.txt
-          echo "**Analysis Tools:** @axe-core/cli, pa11y, HTMLHint, StyleLint + Static Analysis" >> analysis-result.txt
-          echo "**Standards:** WCAG 2.1 AA + Thomson Reuters Digital Accessibility Policy" >> analysis-result.txt
-          echo "**Repository:** The-A11Ys - Frontend Accessibility Module for Sandbox Platform" >> analysis-result.txt
-          echo "" >> analysis-result.txt
-          
-          CRITICAL_ISSUES=0
-          WARNING_ISSUES=0
-          ISSUE_COUNT=1
-          HAS_ISSUES=false
-          
-          echo "## 🚨 Critical Accessibility Issues:" >> analysis-result.txt
-          echo "" >> analysis-result.txt
-          
-          # Analyze each changed file
-          IFS=',' read -ra FILE_ARRAY <<< "$FILES"
-          for f in "${FILE_ARRAY[@]}"; do
-            if [ -f "$f" ]; then
-              # Get both diff and full content for comprehensive analysis
-              DIFF=$(git diff $MERGE_BASE..HEAD -- "$f")
-              CONTENT=$(cat "$f")
-            
-              # 1. Empty buttons without accessible names (CRITICAL)
-              EMPTY_BUTTONS=$(echo "$CONTENT" | grep -o '<button[^>]*></button>\|<button[^>]*> *</button>' | wc -l)
-              if [ "$EMPTY_BUTTONS" -gt 0 ]; then
-                echo "### 🔴 ${ISSUE_COUNT}. Empty Buttons Without Accessible Names ($EMPTY_BUTTONS found)" >> analysis-result.txt
-                echo "**File:** \`$f\`" >> analysis-result.txt
-                echo "**WCAG Violation:** 4.1.2 Name, Role, Value (Level A)" >> analysis-result.txt
-                echo "**Impact:** Screen readers cannot identify button purpose, making interface unusable for blind users" >> analysis-result.txt
-                echo "**Description:** Found $EMPTY_BUTTONS button elements without discernible text or accessible names. These buttons are invisible to assistive technologies." >> analysis-result.txt
-                echo "" >> analysis-result.txt
-                echo "**How to Fix:**" >> analysis-result.txt
-                echo '```html' >> analysis-result.txt
-                echo '<!-- ❌ Bad: Empty button -->' >> analysis_result.txt
-                echo '<button></button>' >> analysis_result.txt
-                echo '<button> </button>' >> analysis_result.txt
-                echo '' >> analysis_result.txt
-                echo '<!-- ✅ Good: Button with accessible name -->' >> analysis_result.txt
-                echo '<button aria-label="Close dialog">×</button>' >> analysis_result.txt
-                echo '<button>Save Changes</button>' >> analysis_result.txt
-                echo '<saf-button [a11yAriaLabel]="Delete item">🗑️</saf-button>' >> analysis_result.txt
-                echo '```' >> analysis_result.txt
-                echo "" >> analysis_result.txt
-                ISSUE_COUNT=$((ISSUE_COUNT + 1))
-                CRITICAL_ISSUES=$((CRITICAL_ISSUES + EMPTY_BUTTONS))
-                HAS_ISSUES=true
-              fi
-              
-              # 2. Images without alt attributes (CRITICAL)
-              MISSING_ALT=$(echo "$CONTENT" | grep '<img[^>]*src' | grep -v 'alt=' | wc -l)
-              if [ "$MISSING_ALT" -gt 0 ]; then
-                echo "### 🔴 ${ISSUE_COUNT}. Images Missing Alt Attributes ($MISSING_ALT found)" >> analysis-result.txt
-                echo "**File:** \`$f\`" >> analysis-result.txt
-                echo "**WCAG Violation:** 1.1.1 Non-text Content (Level A)" >> analysis_result.txt
-                echo "**Impact:** Screen readers cannot describe images, losing critical visual information" >> analysis_result.txt
-                echo "**Description:** Found $MISSING_ALT image elements without alt attributes. This makes visual content inaccessible to users with visual impairments." >> analysis_result.txt
-                echo "" >> analysis_result.txt
-                echo "**How to Fix:**" >> analysis_result.txt
-                echo '```html' >> analysis_result.txt
-                echo '<!-- ❌ Bad: Image without alt -->' >> analysis_result.txt
-                echo '<img src="chart.png">' >> analysis_result.txt
-                echo '' >> analysis_result.txt
-                echo '<!-- ✅ Good: Descriptive alt text -->' >> analysis_result.txt
-                echo '<img src="chart.png" alt="Sales revenue increased 25% from Q3 to Q4 2024">' >> analysis_result.txt
-                echo '<img src="logo.png" alt="Thomson Reuters company logo">' >> analysis_result.txt
-                echo '<img src="decoration.png" alt="" role="presentation"> <!-- Decorative images -->' >> analysis_result.txt
-                echo '```' >> analysis_result.txt
-                echo "" >> analysis_result.txt
-                ISSUE_COUNT=$((ISSUE_COUNT + 1))
-                CRITICAL_ISSUES=$((CRITICAL_ISSUES + MISSING_ALT))
-                HAS_ISSUES=true
-              fi
-              
-              # 3. Form inputs without labels (CRITICAL)
-              UNLABELED_INPUTS=$(echo "$CONTENT" | grep -E '<input[^>]*(type="text"|type="email"|type="password")' | grep -v -E '(aria-label|aria-labelledby|<label)' | wc -l)
-              if [ "$UNLABELED_INPUTS" -gt 0 ]; then
-                echo "### 🔴 ${ISSUE_COUNT}. Form Inputs Without Labels ($UNLABELED_INPUTS found)" >> analysis-result.txt
-                echo "**File:** \`$f\`" >> analysis_result.txt
-                echo "**WCAG Violation:** 1.3.1 Info and Relationships (Level A)" >> analysis_result.txt
-                echo "**Impact:** Users cannot understand what information to enter in form fields" >> analysis_result.txt
-                echo "**Description:** Found $UNLABELED_INPUTS input elements without associated labels. This makes forms unusable for screen reader users and creates confusion for all users." >> analysis_result.txt
-                echo "" >> analysis_result.txt
-                echo "**How to Fix:**" >> analysis_result.txt
-                echo '```html' >> analysis_result.txt
-                echo '<!-- ❌ Bad: Input without label -->' >> analysis_result.txt
-                echo '<input type="text" placeholder="Enter name">' >> analysis_result.txt
-                echo '' >> analysis_result.txt
-                echo '<!-- ✅ Good: Properly labeled inputs -->' >> analysis_result.txt
-                echo '<label for="username">Username:</label>' >> analysis_result.txt
-                echo '<input type="text" id="username" required>' >> analysis_result.txt
-                echo '' >> analysis_result.txt
-                echo '<!-- ✅ Alternative: ARIA label -->' >> analysis_result.txt
-                echo '<input type="email" aria-label="Email address" placeholder="email@example.com">' >> analysis_result.txt
-                echo '' >> analysis_result.txt
-                echo '<!-- ✅ Saffron component -->' >> analysis_result.txt
-                echo '<saf-input [label]="Full Name" [required]="true"></saf-input>' >> analysis_result.txt
-                echo '```' >> analysis_result.txt
-                echo "" >> analysis_result.txt
-                ISSUE_COUNT=$((ISSUE_COUNT + 1))
-                CRITICAL_ISSUES=$((CRITICAL_ISSUES + UNLABELED_INPUTS))
-                HAS_ISSUES=true
-              fi
-              
-              # 4. Interactive elements without keyboard support (CRITICAL)
-              KEYBOARD_ISSUES=$(echo "$CONTENT" | grep -E '(onClick|onclick)' | grep -v -E '(onKeyDown|onKeyPress|tabindex|role="button")' | wc -l)
-              if [ "$KEYBOARD_ISSUES" -gt 0 ]; then
-                echo "### 🔴 ${ISSUE_COUNT}. Interactive Elements Lack Keyboard Support ($KEYBOARD_ISSUES found)" >> analysis-result.txt
-                echo "**File:** \`$f\`" >> analysis_result.txt
-                echo "**WCAG Violation:** 2.1.1 Keyboard (Level A)" >> analysis_result.txt
-                echo "**Impact:** Users who cannot use a mouse are completely blocked from using these features" >> analysis_result.txt
-                echo "**Description:** Found $KEYBOARD_ISSUES elements with click handlers but no keyboard event support. This violates the fundamental requirement that all functionality must be available via keyboard." >> analysis_result.txt
-                echo "" >> analysis_result.txt
-                echo "**How to Fix:**" >> analysis_result.txt
-                echo '```html' >> analysis_result.txt
-                echo '<!-- ❌ Bad: Click-only interaction -->' >> analysis_result.txt
-                echo '<div onclick="openModal()">Click me</div>' >> analysis_result.txt
-                echo '' >> analysis_result.txt
-                echo '<!-- ✅ Good: Keyboard accessible -->' >> analysis_result.txt
-                echo '<button onclick="openModal()" onkeydown="handleKeyDown(event)">Click me</button>' >> analysis_result.txt
-                echo '' >> analysis_result.txt
-                echo '<!-- ✅ Better: Use semantic elements -->' >> analysis_result.txt
-                echo '<button onclick="openModal()">Open Modal</button>' >> analysis_result.txt
-                echo '' >> analysis_result.txt
-                echo '<!-- ✅ Custom interactive element -->' >> analysis_result.txt
-                echo '<div role="button" tabindex="0" onclick="action()" onkeydown="handleKeyDown(event)">Custom Button</div>' >> analysis_result.txt
-                echo '```' >> analysis_result.txt
-                echo "" >> analysis_result.txt
-                ISSUE_COUNT=$((ISSUE_COUNT + 1))
-                CRITICAL_ISSUES=$((CRITICAL_ISSUES + KEYBOARD_ISSUES))
-                HAS_ISSUES=true
-              fi
-              
-              # 5. ARIA elements without accessible names (CRITICAL)
-              ARIA_ISSUES=$(echo "$CONTENT" | grep 'role=' | grep -v -E '(aria-label|aria-labelledby)' | wc -l)
-              if [ "$ARIA_ISSUES" -gt 0 ]; then
-                echo "### 🔴 ${ISSUE_COUNT}. ARIA Elements Without Accessible Names ($ARIA_ISSUES found)" >> analysis-result.txt
-                echo "**File:** \`$f\`" >> analysis_result.txt
-                echo "**WCAG Violation:** 4.1.2 Name, Role, Value (Level A)" >> analysis_result.txt
-                echo "**Impact:** Screen readers announce role but cannot identify the element's purpose" >> analysis_result.txt
-                echo "**Description:** Found $ARIA_ISSUES elements with ARIA roles but no accessible names. When you assign a role, you must also provide a way for assistive technologies to identify what the element does." >> analysis_result.txt
-                echo "" >> analysis_result.txt
-                echo "**How to Fix:**" >> analysis_result.txt
-                echo '```html' >> analysis_result.txt
-                echo '<!-- ❌ Bad: Role without accessible name -->' >> analysis_result.txt
-                echo '<div role="button">×</div>' >> analysis_result.txt
-                echo '<span role="alert"></span>' >> analysis_result.txt
-                echo '' >> analysis_result.txt
-                echo '<!-- ✅ Good: Role with accessible name -->' >> analysis_result.txt
-                echo '<div role="button" aria-label="Close dialog">×</div>' >> analysis_result.txt
-                echo '<span role="alert" aria-live="polite">Error: Please fill required fields</span>' >> analysis_result.txt
-                echo '<div role="progressbar" aria-label="File upload progress" aria-valuenow="45" aria-valuemin="0" aria-valuemax="100"></div>' >> analysis_result.txt
-                echo '```' >> analysis_result.txt
-                echo "" >> analysis_result.txt
-                ISSUE_COUNT=$((ISSUE_COUNT + 1))
-                CRITICAL_ISSUES=$((CRITICAL_ISSUES + ARIA_ISSUES))
-                HAS_ISSUES=true
-              fi
-            fi
-          done
-          
-          # Warning section
-          echo "## ⚠️ Design System & Best Practice Warnings:" >> analysis-result.txt
-          echo "" >> analysis-result.txt
-          
-          # Re-analyze for warnings
-          for f in "${FILE_ARRAY[@]}"; do
-            if [ -f "$f" ]; then
-              CONTENT=$(cat "$f")
-              
-              # 6. Color contrast validation for CSS/SCSS files (WARNING)
-              if echo "$f" | grep -E '\.(css|scss)$' > /dev/null; then
-                CONTRAST_ISSUES=$(echo "$CONTENT" | grep -E 'color.*#[a-fA-F0-9]{3,6}' | wc -l)
-                if [ "$CONTRAST_ISSUES" -gt 0 ]; then
-                  echo "### ⚠️ ${ISSUE_COUNT}. Potential Color Contrast Issues ($CONTRAST_ISSUES found)" >> analysis-result.txt
-                  echo "**File:** \`$f\`" >> analysis-result.txt
-                  echo "**WCAG Standard:** 1.4.3 Contrast (Level AA)" >> analysis-result.txt
-                  echo "**Thomson Reuters Requirement:** 4.5:1 for normal text, 3:1 for large text" >> analysis-result.txt
-                  echo "**Impact:** Users with visual impairments may not be able to read content" >> analysis-result.txt
-                  echo "**Description:** Found $CONTRAST_ISSUES color declarations requiring manual contrast validation. Ensure all text meets minimum contrast ratios." >> analysis-result.txt
-                  echo "" >> analysis-result.txt
-                  echo "**Validation Tools:**" >> analysis-result.txt
-                  echo "- [WebAIM Contrast Checker](https://webaim.org/resources/contrastchecker/)" >> analysis-result.txt
-                  echo "- [Colour Contrast Analyser](https://www.tpgi.com/color-contrast-checker/)" >> analysis_result.txt
-                  echo "- Chrome DevTools Accessibility panel" >> analysis_result.txt
-                  echo "" >> analysis_result.txt
-                  ISSUE_COUNT=$((ISSUE_COUNT + 1))
-                  WARNING_ISSUES=$((WARNING_ISSUES + CONTRAST_ISSUES))
-                  HAS_ISSUES=true
-                fi
-              fi
-              
-              # 7. Non-Saffron components validation (WARNING)
-              NON_SAFFRON=$(echo "$CONTENT" | grep -E '<(button|input|select|textarea)' | grep -v 'saf-' | wc -l)
-              if [ "$NON_SAFFRON" -gt 0 ]; then
-                echo "### ⚠️ ${ISSUE_COUNT}. Non-Saffron Components Should Use Design System ($NON_SAFFRON found)" >> analysis-result.txt
-                echo "**File:** \`$f\`" >> analysis-result.txt
-                echo "**Standard:** Thomson Reuters Design System Policy" >> analysis-result.txt
-                echo "**Impact:** Inconsistent user experience and potential accessibility gaps" >> analysis-result.txt
-                echo "**Description:** Found $NON_SAFFRON regular HTML components that should use Saffron Design System equivalents for consistency and built-in accessibility." >> analysis-result.txt
-                echo "" >> analysis-result.txt
-                echo "**Recommended Replacements:**" >> analysis_result.txt
-                echo '```html' >> analysis_result.txt
-                echo '<!-- ❌ Replace with Saffron components -->' >> analysis_result.txt
-                echo '<button>Save</button> → <saf-button>Save</saf-button>' >> analysis_result.txt
-                echo '<input type="text"> → <saf-input></saf-input>' >> analysis_result.txt
-                echo '<select> → <saf-select></saf-select>' >> analysis_result.txt
-                echo '<textarea> → <saf-textarea></saf-textarea>' >> analysis_result.txt
-                echo '```' >> analysis_result.txt
-                echo "" >> analysis_result.txt
-                ISSUE_COUNT=$((ISSUE_COUNT + 1))
-                WARNING_ISSUES=$((WARNING_ISSUES + NON_SAFFRON))
-                HAS_ISSUES=true
-              fi
-              
-              # 8. Design token validation for CSS/SCSS (WARNING)
-              if echo "$f" | grep -E '\.(css|scss)$' > /dev/null; then
-                NON_DESIGN_TOKENS=$(echo "$CONTENT" | grep -E 'color.*#[a-fA-F0-9]{3,6}' | grep -v 'var(--saf-' | wc -l)
-                if [ "$NON_DESIGN_TOKENS" -gt 0 ]; then
-                  echo "### ⚠️ ${ISSUE_COUNT}. Use Saffron Design Tokens for Colors ($NON_DESIGN_TOKENS found)" >> analysis-result.txt
-                  echo "**File:** \`$f\`" >> analysis-result.txt
-                  echo "**Standard:** Thomson Reuters Design System Policy" >> analysis-result.txt
-                  echo "**Impact:** Inconsistent branding and difficult maintenance" >> analysis-result.txt
-                  echo "**Description:** Found $NON_DESIGN_TOKENS hardcoded color values. Use design tokens from @saffron/core-styles for maintainable, accessible, and brand-consistent colors." >> analysis-result.txt
-                  echo "" >> analysis_result.txt
-                  echo "**How to Fix:**" >> analysis_result.txt
-                  echo '```scss' >> analysis_result.txt
-                  echo '// ❌ Bad: Hardcoded colors' >> analysis_result.txt
-                  echo '.my-component {' >> analysis_result.txt
-                  echo '  color: #1A1A1A;' >> analysis_result.txt
-                  echo '  background-color: #FFFFFF;' >> analysis_result.txt
-                  echo '  border-color: #E0E0E0;' >> analysis_result.txt
-                  echo '}' >> analysis result.txt
-                  echo '' >> analysis result.txt
-                  echo '// ✅ Good: Use Saffron design tokens' >> analysis result.txt
-                  echo '.my-component {' >> analysis result.txt
-                  echo '  color: var(--saf-color-background-inverse);' >> analysis result.txt
-                  echo '  background-color: var(--saf-color-background-primary);' >> analysis result.txt
-                  echo '  border-color: var(--saf-color-border-secondary);' >> analysis result.txt
-                  echo '}' >> analysis result.txt
-                  echo '```' >> analysis result.txt
-                  echo "" >> analysis result.txt
-                  ISSUE_COUNT=$((ISSUE_COUNT + 1))
-                  WARNING_ISSUES=$((WARNING_ISSUES + NON_DESIGN_TOKENS))
-                  HAS_ISSUES=true
-                fi
-              fi
-            fi
-          done
-          
-          # SUMMARY SECTION
-          echo "" >> analysis-result.txt
-          echo "## 📊 Analysis Summary" >> analysis-result.txt
-          echo "" >> analysis-result.txt
-          
-          if [ "$HAS_ISSUES" = false ]; then
-            echo "### ✅ Excellent Work!" >> analysis-result.txt
-            echo "" >> analysis-result.txt
-            echo "No accessibility violations detected in the changed files. Your code meets WCAG 2.1 AA standards and Thomson Reuters accessibility requirements." >> analysis-result.txt
-            echo "" >> analysis-result.txt
-            echo "**Files analyzed:** $(echo "$FILES" | tr ',' '\n' | wc -l)" >> analysis-result.txt
-            echo "**Standards compliance:** ✅ WCAG 2.1 AA" >> analysis-result.txt
-            echo "**Design system compliance:** ✅ Saffron components used" >> analysis-result.txt
-            echo "" >> analysis-result.txt
-          else
-            echo "### Issues Breakdown:" >> analysis-result.txt
-            echo "- 🔴 **Critical Issues:** $CRITICAL_ISSUES (Must fix before merge)" >> analysis-result.txt
-            echo "- ⚠️ **Warnings:** $WARNING_ISSUES (Recommended improvements)" >> analysis-result.txt
-            echo "- 📁 **Files analyzed:** $(echo "$FILES" | tr ',' '\n' | wc -l)" >> analysis-result.txt
-            echo "" >> analysis-result.txt
-            
-            if [ $CRITICAL_ISSUES -gt 0 ]; then
-              echo "### 🚨 Action Required" >> analysis-result.txt
-              echo "Critical accessibility issues must be addressed before merging. These violations make the interface unusable for users with disabilities and violate WCAG 2.1 Level A requirements." >> analysis-result.txt
-              echo "" >> analysis-result.txt
-            fi
-            
-            echo "**Thomson Reuters Accessibility Policy:** All changes must meet WCAG 2.1 AA standards and use approved Saffron Design System components." >> analysis-result.txt
-            echo "" >> analysis-result.txt
-          fi
-          
-          # TESTING SECTION
-          echo "## 🧪 Manual Testing Checklist" >> analysis-result.txt
-          echo "" >> analysis-result.txt
-          echo "After fixing the issues above, please verify accessibility with these manual tests:" >> analysis-result.txt
-          echo "" >> analysis-result.txt
-          echo "### Keyboard Navigation" >> analysis-result.txt
-          echo "- [ ] Tab through all interactive elements in logical order" >> analysis-result.txt
-          echo "- [ ] Shift+Tab navigates backwards correctly" >> analysis_result.txt
-          echo "- [ ] Enter/Space activates buttons and links" >> analysis_result.txt
-          echo "- [ ] Escape closes modals and dropdowns" >> analysis_result.txt
-          echo "- [ ] Arrow keys navigate within component groups (tabs, menus)" >> analysis_result.txt
-          echo "" >> analysis_result.txt
-          echo "### Screen Reader Testing" >> analysis_result.txt
-          echo "- [ ] **macOS:** Test with VoiceOver (Cmd+F5)" >> analysis_result.txt
-          echo "- [ ] **Windows:** Test with NVDA (free) or JAWS" >> analysis_result.txt
-          echo "- [ ] All content is announced clearly" >> analysis_result.txt
-          echo "- [ ] Form labels are read with inputs" >> analysis_result.txt
-          echo "- [ ] Button purposes are clear" >> analysis_result.txt
-          echo "- [ ] Status messages are announced" >> analysis_result.txt
-          echo "" >> analysis_result.txt
-          echo "### Visual Testing" >> analysis_result.txt
-          echo "- [ ] Zoom to 200% - content still usable" >> analysis_result.txt
-          echo "- [ ] Focus indicators are clearly visible" >> analysis_result.txt
-          echo "- [ ] Color is not the only way to convey information" >> analysis_result.txt
-          echo "- [ ] Text meets contrast requirements (use browser dev tools)" >> analysis_result.txt
-          echo "" >> analysis_result.txt
-          echo "### Automated Testing" >> analysis_result.txt
-          echo "- [ ] Run \`axe.run()\` in browser console" >> analysis_result.txt
-          echo "- [ ] Install axe DevTools browser extension" >> analysis_result.txt
-          echo "- [ ] Lighthouse accessibility audit scores 90+" >> analysis_result.txt
-          echo "" >> analysis_result.txt
-          
-          # RESOURCES SECTION
-          echo "## 📚 Resources & Documentation" >> analysis_result.txt
-          echo "" >> analysis_result.txt
-          echo "### Thomson Reuters Standards" >> analysis_result.txt
-          echo "- [Thomson Reuters Digital Accessibility Policy](https://wiki.tr.com/display/DESIGN/Digital+Accessibility+Policy)" >> analysis_result.txt
-          echo "- [Saffron Design System](https://saffrondesign.tr.com/)" >> analysis_result.txt
-          echo "- [Saffron Accessibility Guidelines](https://saffrondesign.tr.com/accessibility)" >> analysis_result.txt
-          echo "" >> analysis_result.txt
-          echo "### WCAG Guidelines" >> analysis_result.txt
-          echo "- [WCAG 2.1 Quick Reference](https://www.w3.org/WAI/WCAG21/quickref/)" >> analysis_result.txt
-          echo "- [WebAIM WCAG 2 Checklist](https://webaim.org/standards/wcag/checklist)" >> analysis_result.txt
-          echo "- [A11y Project Checklist](https://www.a11yproject.com/checklist/)" >> analysis_result.txt
-          echo "" >> analysis_result.txt
-          echo "### Testing Tools" >> analysis_result.txt
-          echo "- [axe DevTools Extension](https://www.deque.com/axe/devtools/) - Free browser extension" >> analysis_result.txt
-          echo "- [WAVE Web Accessibility Evaluator](https://wave.webaim.org/) - Free online tool" >> analysis_result.txt
-          echo "- [Colour Contrast Analyser](https://www.tpgi.com/color-contrast-checker/) - Desktop app" >> analysis_result.txt
-          echo "- [VoiceOver User Guide](https://support.apple.com/guide/voiceover/welcome/mac) - macOS screen reader" >> analysis_result.txt
-          echo "- [NVDA Screen Reader](https://www.nvaccess.org/download/) - Free Windows screen reader" >> analysis_result.txt
-          echo "" >> analysis_result.txt
-          echo "---" >> analysis_result.txt
-          echo "*🤖 Automated analysis by GitHub Actions - Part of The-A11Ys accessibility validation pipeline*" >> analysis_result.txt
-          echo "*For questions about accessibility requirements, contact the Digital Accessibility Team*" >> analysis_result.txt
-          
-          echo "result=$(base64 -w 0 < analysis-result.txt)" >> $GITHUB_OUTPUT
+          COMPONENTS_CONTENT=$(cat "$COMPONENTS_FILE")
+          echo "components_info=$(echo -n "$COMPONENTS_CONTENT" | base64)" >> $GITHUB_OUTPUT
 
-      - name: Comment UX and Accessibility Analysis on PR
+      - name: Prepare prompt for GitHub Models
+        id: prompt
+        run: |
+          FILES="${{ steps.changed.outputs.files }}"
+          COMPONENTS_INFO=$(echo "${{ steps.components.outputs.components_info }}" | base64 -d)
+          echo "Analyzing files: $FILES"
+          if [ -z "$FILES" ]; then
+            echo "No UX-related files changed."
+            echo "prompt_b64=$(echo -n 'No UX-related files changed in this PR.' | base64)" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          # Incluir archivos HTML, CSS, SCSS, TS, JSX, TSX
+          FILE_LIST=$(echo $FILES | tr ',' '\n' | grep -E '\.(html|css|scss|ts|tsx|jsx)$' | tr '\n' ' ')
+          EXISTING_FILES=""
+          for f in $FILE_LIST; do
+            if [ -f "$f" ]; then
+              EXISTING_FILES="$EXISTING_FILES $f"
+            else
+              echo "Warning: $f does not exist."
+            fi
+          done
+          if [ -z "$EXISTING_FILES" ]; then
+            echo "No existing relevant files to analyze."
+            echo "prompt_b64=$(echo -n 'No existing relevant files to analyze in this PR.' | base64)" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          # Obtener los diffs de cada archivo relevante
+          DIFF_CONTENT=""
+          COMPONENTS_USED=""
+          BASE_REF="${{ github.event.pull_request.base.ref }}"
+          git fetch origin $BASE_REF || { echo "git fetch failed"; exit 1; }
+          MERGE_BASE=$(git merge-base origin/$BASE_REF HEAD) || { echo "git merge-base failed"; exit 1; }
+          for f in $EXISTING_FILES; do
+            DIFF=$(git diff $MERGE_BASE..HEAD -- $f)
+            if [ -n "$DIFF" ]; then
+              DIFF_CONTENT="$DIFF_CONTENT\n\n--- Diff for $f ---\n$DIFF"
+              # Detectar componentes solo en HTML/JSX/TSX
+              if echo "$f" | grep -E '\.(html|jsx|tsx)$' > /dev/null; then
+                TAGS=$(echo "$DIFF" | grep -oE '<[a-zA-Z0-9\-]+' | sed 's/[< ]//g' | sort | uniq)
+                for tag in $TAGS; do
+                  COMPONENTS_USED="$COMPONENTS_USED $tag"
+                done
+              fi
+            fi
+          done
+          # Truncar el diff a las primeras 400 líneas si es necesario
+          DIFF_CONTENT_TRUNC=$(echo "$DIFF_CONTENT" | head -n 400)
+          if [ -z "$DIFF_CONTENT_TRUNC" ]; then
+            DIFF_CONTENT_TRUNC="No relevant diffs detected in this PR."
+          elif [ $(echo "$DIFF_CONTENT" | wc -l) -gt 400 ]; then
+            DIFF_CONTENT_TRUNC="$DIFF_CONTENT_TRUNC\n... Diff truncated to first 400 lines ..."
+          fi
+          # Extraer solo los componentes relevantes de COMPONENTS_INFO, truncar si es necesario
+          RELEVANT_COMPONENTS=""
+          for tag in $(echo $COMPONENTS_USED | tr ' ' '\n' | sort | uniq); do
+            BLOCK=$(echo "$COMPONENTS_INFO" | awk -v t="$tag:" '$0 ~ "^ *"t {printit=1} printit && NF==0 {printit=0} printit {print $0}' | sed '/^$/d')
+            if [ -n "$BLOCK" ]; then
+              RELEVANT_COMPONENTS="$RELEVANT_COMPONENTS\n$BLOCK"
+            fi
+          done
+          RELEVANT_COMPONENTS_TRUNC=$(echo "$RELEVANT_COMPONENTS" | head -n 100)
+          if [ -z "$RELEVANT_COMPONENTS_TRUNC" ]; then
+            RELEVANT_COMPONENTS_TRUNC="No relevant global components detected in the diffs."
+          elif [ $(echo "$RELEVANT_COMPONENTS" | wc -l) -gt 100 ]; then
+            RELEVANT_COMPONENTS_TRUNC="$RELEVANT_COMPONENTS_TRUNC\n... Components truncated to first 100 lines ..."
+          fi
+          {
+            echo "You are an expert in UX and accessibility. Review the following code diffs and suggest improvements in:"
+            echo "- Accessibility (use of roles, aria, focus, navigation)"
+            echo "- Visual consistency and design best practices"
+            echo "- Clean and maintainable code (especially in React or Angular)"
+            echo
+            echo "These are the global components used in the project and their expected accessibility attributes (only those found in the diffs, truncated if too large):"
+            echo "$RELEVANT_COMPONENTS_TRUNC"
+            echo
+            echo "Diffs:"
+            echo "$DIFF_CONTENT_TRUNC"
+          } > prompt.txt
+          PROMPT_B64=$(base64 < prompt.txt)
+          echo "prompt_b64=$PROMPT_B64" >> $GITHUB_OUTPUT
+
+      - name: Call GitHub Models API
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "${{ steps.prompt.outputs.prompt_b64 }}" | base64 -d > prompt.txt
+          PAYLOAD=$(jq -Rs '{model: "openai/gpt-4o", messages: [{role: "user", content: .}]}' < prompt.txt)
+          RESPONSE=$(curl -s https://models.github.ai/inference/chat/completions \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "$PAYLOAD")
+          echo "$RESPONSE" > ai-response.json
+
+      - name: Comment AI suggestions on PR
         uses: actions/github-script@v7
         with:
           script: |
-            let message = 'Unable to generate accessibility analysis.';
+            const fs = require('fs');
+            let message = 'No AI suggestions could be generated.';
             try {
-              const analysisResult = '${{ steps.analysis.outputs.result }}';
-              if (analysisResult) {
-                message = Buffer.from(analysisResult, 'base64').toString('utf8');
+              const body = fs.readFileSync('ai-response.json', 'utf8');
+              const parsed = JSON.parse(body);
+              if (parsed && Array.isArray(parsed.choices) && parsed.choices.length > 0 && parsed.choices[0].message && parsed.choices[0].message.content) {
+                message = parsed.choices[0].message.content;
+              } else if (parsed && parsed.error && parsed.error.message) {
+                message = `AI API error: ${parsed.error.message}`;
               } else {
-                message = 'Analysis result was empty.';
+                message = 'AI response was empty or malformed.';
               }
             } catch (e) {
-              message = `Error processing analysis: ${e.message}`;
+              message = `Error parsing AI response: ${e.message}`;
             }
-            
             github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
-              body: `${message}\n\n---\n*Automatically generated by GitHub Actions*`
+              body: `🧠 **AI Suggestions for UX and Accessibility**:\n\n${message}`
             });
