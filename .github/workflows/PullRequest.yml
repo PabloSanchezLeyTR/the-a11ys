@@ -35,9 +35,9 @@ jobs:
           COMPONENTS_FILE=".github/global-components.yml"
           if [ -f "$COMPONENTS_FILE" ]; then
             COMPONENTS_CONTENT=$(cat "$COMPONENTS_FILE")
-            echo "components_info=$(echo -n "$COMPONENTS_CONTENT" | base64)" >> $GITHUB_OUTPUT
+            echo "components_info=$(echo -n "$COMPONENTS_CONTENT" | base64 -w 0)" >> $GITHUB_OUTPUT
           else
-            echo "components_info=$(echo -n 'No global components defined.' | base64)" >> $GITHUB_OUTPUT
+            echo "components_info=$(echo -n 'No global components defined.' | base64 -w 0)" >> $GITHUB_OUTPUT
           fi
 
       - name: Setup Node.js for accessibility tools
@@ -60,7 +60,7 @@ jobs:
           
           if [ -z "$FILES" ]; then
             echo "No UX-related files changed in this PR." > analysis-result.txt
-            echo "result=$(base64 < analysis-result.txt)" >> $GITHUB_OUTPUT
+            echo "result=$(base64 -w 0 < analysis-result.txt)" >> $GITHUB_OUTPUT
             exit 0
           fi
           
@@ -264,7 +264,7 @@ jobs:
           echo "" >> analysis_result.txt
           echo "*🤖 Automated analysis - Manual testing with screen readers recommended*" >> analysis_result.txt
           
-          echo "result=$(base64 < analysis-result.txt)" >> $GITHUB_OUTPUT
+          echo "result=$(base64 -w 0 < analysis-result.txt)" >> $GITHUB_OUTPUT
 
       - name: Comment UX and Accessibility Analysis on PR
         uses: actions/github-script@v7
