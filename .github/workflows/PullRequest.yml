@@ -315,11 +315,11 @@ jobs:
                 echo "**Standard:** Thomson Reuters Design System Policy" >> analysis-result.txt
                 echo "**Impact:** Custom components may lack consistent accessibility features provided by the design system" >> analysis-result.txt
                 echo "**Details:** Found $NON_SAFFRON regular HTML components that should use accessible Saffron equivalents with built-in ARIA support" >> analysis-result.txt
-                echo "" >> analysis_result.txt
+                echo "" >> analysis-result.txt
                 
                 # Add suggestions for using Saffron components
-                echo "**Suggestions:**" >> analysis_result.txt
-                echo "" >> analysis_result.txt
+                echo "**Suggestions:**" >> analysis-result.txt
+                echo "" >> analysis-result.txt
                 echo "* **Replace standard HTML elements with Saffron components:**" >> analysis_result.txt
                 echo "  * Replace HTML buttons with Saffron buttons:" >> analysis_result.txt
                 echo "    ```html" >> analysis_result.txt
@@ -359,16 +359,16 @@ jobs:
                 NON_DESIGN_TOKENS=$(echo "$CONTENT" | grep -E 'color.*#[a-fA-F0-9]{3,6}' | grep -v 'var(--saf-' | wc -l)
                 if [ "$NON_DESIGN_TOKENS" -gt 0 ]; then
                   echo "### ⚠️ ${ISSUE_COUNT}. [Warning - Perceivable] Hardcoded Colors Instead of Design Tokens ($NON_DESIGN_TOKENS found) (\`$f\`)" >> analysis-result.txt
-                  echo "**Standard:** Thomson Reuters Design System Policy" >> analysis_result.txt
-                  echo "**Impact:** Hardcoded colors may lead to inconsistent user experience and potential contrast issues" >> analysis_result.txt
-                  echo "**Details:** Found $NON_DESIGN_TOKENS hardcoded color values. Using design tokens ensures accessibility-validated color combinations" >> analysis_result.txt
-                  echo "**Example:** \`var(--saf-color-background-inverse)\` instead of \`#1A1A1A\`" >> analysis_result.txt
-                  echo "" >> analysis_result.txt
+                  echo "**Standard:** Thomson Reuters Design System Policy" >> analysis-result.txt
+                  echo "**Impact:** Hardcoded colors may lead to inconsistent user experience and potential contrast issues" >> analysis-result.txt
+                  echo "**Details:** Found $NON_DESIGN_TOKENS hardcoded color values. Using design tokens ensures accessibility-validated color combinations" >> analysis-result.txt
+                  echo "**Example:** \`var(--saf-color-background-inverse)\` instead of \`#1A1A1A\`" >> analysis-result.txt
+                  echo "" >> analysis-result.txt
                   
                   # Add suggestions for design tokens
-                  echo "**Suggestions:**" >> analysis_result.txt
-                  echo "" >> analysis_result.txt
-                  echo "* **Replace hardcoded colors with Saffron design tokens:**" >> analysis_result.txt
+                  echo "**Suggestions:**" >> analysis-result.txt
+                  echo "" >> analysis-result.txt
+                  echo "* **Replace hardcoded colors with Saffron design tokens:**" >> analysis-result.txt
                   echo "  * Use semantic color tokens for proper theming support:" >> analysis_result.txt
                   echo "    ```scss" >> analysis_result.txt
                   echo "    /* ❌ Avoid hardcoded color values */" >> analysis_result.txt
@@ -383,9 +383,9 @@ jobs:
                   echo "      color: var(--saf-color-text-primary);" >> analysis_result.txt
                   echo "      background-color: var(--saf-color-background-primary);" >> analysis_result.txt
                   echo "      border: var(--saf-border-width-thin) solid var(--saf-color-border-primary);" >> analysis_result.txt
-                  echo "    }" >> analysis result.txt
-                  echo "    ```" >> analysis result.txt
-                  echo "  * For interactive states, use appropriate state tokens:" >> analysis result.txt
+                  echo "    }" >> analysis_result.txt
+                  echo "    ```" >> analysis_result.txt
+                  echo "  * For interactive states, use appropriate state tokens:" >> analysis_result.txt
                   echo "    ```scss" >> analysis result.txt
                   echo "    .button {" >> analysis result.txt
                   echo "      color: var(--saf-color-interactive-primary);" >> analysis result.txt
@@ -455,7 +455,7 @@ jobs:
           echo '// ✅ Use Saffron design tokens' >> analysis-result.txt
           echo '.my-label {' >> analysis-result.txt
           echo '  color: var(--saf-color-background-inverse);' >> analysis-result.txt
-          echo '  background-color: var(--saf-color-interactive-on-secondary-active);' >> analysis_result.txt
+          echo '  background-color: var(--saf-color-interactive-on-secondary-active);' >> analysis-result.txt
           echo '}' >> analysis-result.txt
           echo '```' >> analysis-result.txt
           echo "" >> analysis-result.txt
