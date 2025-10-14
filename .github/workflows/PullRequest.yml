@@ -2,9 +2,10 @@ name: Pull Request Analysis
 
 on:
   pull_request:
-    branches:
-      - main
+    branches: ['**']
     types: [opened, synchronize, reopened]
+  push:
+    branches: ['**']
 
 permissions:
   issues: write
