@@ -135,6 +135,7 @@ jobs:
                   HAS_ISSUES=true
                 done
               fi
+            fi
           done
           
           # SUMMARY SECTION
