@@ -386,7 +386,6 @@ jobs:
                   echo "    }" >> analysis-result.txt
                   echo "    ```" >> analysis-result.txt
                   echo "  * For interactive states, use appropriate state tokens:" >> analysis-result.txt
-                  echo "    ```scss" >> analysis-result.txt
                   echo "    .button {" >> analysis-result.txt
                   echo "      color: var(--saf-color-interactive-primary);" >> analysis-result.txt
                   echo "" >> analysis-result.txt
