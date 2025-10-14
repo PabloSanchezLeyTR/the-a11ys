@@ -104,8 +104,8 @@ jobs:
                 echo "" >> analysis-result.txt
                 echo "**How to Fix:**" >> analysis-result.txt
                 echo '```html' >> analysis-result.txt
-                echo '<!-- ❌ Bad: Empty button -->' >> analysis-result.txt
-                echo '<button></button>' >> analysis-result.txt
+                echo '<!-- ❌ Bad: Empty button -->' >> analysis_result.txt
+                echo '<button></button>' >> analysis_result.txt
                 echo '<button> </button>' >> analysis_result.txt
                 echo '' >> analysis_result.txt
                 echo '<!-- ✅ Good: Button with accessible name -->' >> analysis_result.txt
@@ -124,9 +124,9 @@ jobs:
               if [ "$MISSING_ALT" -gt 0 ]; then
                 echo "### 🔴 ${ISSUE_COUNT}. Images Missing Alt Attributes ($MISSING_ALT found)" >> analysis-result.txt
                 echo "**File:** \`$f\`" >> analysis-result.txt
-                echo "**WCAG Violation:** 1.1.1 Non-text Content (Level A)" >> analysis-result.txt
-                echo "**Impact:** Screen readers cannot describe images, losing critical visual information" >> analysis-result.txt
-                echo "**Description:** Found $MISSING_ALT image elements without alt attributes. This makes visual content inaccessible to users with visual impairments." >> analysis-result.txt
+                echo "**WCAG Violation:** 1.1.1 Non-text Content (Level A)" >> analysis_result.txt
+                echo "**Impact:** Screen readers cannot describe images, losing critical visual information" >> analysis_result.txt
+                echo "**Description:** Found $MISSING_ALT image elements without alt attributes. This makes visual content inaccessible to users with visual impairments." >> analysis_result.txt
                 echo "" >> analysis_result.txt
                 echo "**How to Fix:**" >> analysis_result.txt
                 echo '```html' >> analysis_result.txt
@@ -148,10 +148,10 @@ jobs:
               UNLABELED_INPUTS=$(echo "$CONTENT" | grep -E '<input[^>]*(type="text"|type="email"|type="password")' | grep -v -E '(aria-label|aria-labelledby|<label)' | wc -l)
               if [ "$UNLABELED_INPUTS" -gt 0 ]; then
                 echo "### 🔴 ${ISSUE_COUNT}. Form Inputs Without Labels ($UNLABELED_INPUTS found)" >> analysis-result.txt
-                echo "**File:** \`$f\`" >> analysis-result.txt
-                echo "**WCAG Violation:** 1.3.1 Info and Relationships (Level A)" >> analysis-result.txt
-                echo "**Impact:** Users cannot understand what information to enter in form fields" >> analysis-result.txt
-                echo "**Description:** Found $UNLABELED_INPUTS input elements without associated labels. This makes forms unusable for screen reader users and creates confusion for all users." >> analysis-result.txt
+                echo "**File:** \`$f\`" >> analysis_result.txt
+                echo "**WCAG Violation:** 1.3.1 Info and Relationships (Level A)" >> analysis_result.txt
+                echo "**Impact:** Users cannot understand what information to enter in form fields" >> analysis_result.txt
+                echo "**Description:** Found $UNLABELED_INPUTS input elements without associated labels. This makes forms unusable for screen reader users and creates confusion for all users." >> analysis_result.txt
                 echo "" >> analysis_result.txt
                 echo "**How to Fix:**" >> analysis_result.txt
                 echo '```html' >> analysis_result.txt
@@ -178,10 +178,10 @@ jobs:
               KEYBOARD_ISSUES=$(echo "$CONTENT" | grep -E '(onClick|onclick)' | grep -v -E '(onKeyDown|onKeyPress|tabindex|role="button")' | wc -l)
               if [ "$KEYBOARD_ISSUES" -gt 0 ]; then
                 echo "### 🔴 ${ISSUE_COUNT}. Interactive Elements Lack Keyboard Support ($KEYBOARD_ISSUES found)" >> analysis-result.txt
-                echo "**File:** \`$f\`" >> analysis-result.txt
-                echo "**WCAG Violation:** 2.1.1 Keyboard (Level A)" >> analysis-result.txt
-                echo "**Impact:** Users who cannot use a mouse are completely blocked from using these features" >> analysis-result.txt
-                echo "**Description:** Found $KEYBOARD_ISSUES elements with click handlers but no keyboard event support. This violates the fundamental requirement that all functionality must be available via keyboard." >> analysis-result.txt
+                echo "**File:** \`$f\`" >> analysis_result.txt
+                echo "**WCAG Violation:** 2.1.1 Keyboard (Level A)" >> analysis_result.txt
+                echo "**Impact:** Users who cannot use a mouse are completely blocked from using these features" >> analysis_result.txt
+                echo "**Description:** Found $KEYBOARD_ISSUES elements with click handlers but no keyboard event support. This violates the fundamental requirement that all functionality must be available via keyboard." >> analysis_result.txt
                 echo "" >> analysis_result.txt
                 echo "**How to Fix:**" >> analysis_result.txt
                 echo '```html' >> analysis_result.txt
@@ -207,10 +207,10 @@ jobs:
               ARIA_ISSUES=$(echo "$CONTENT" | grep 'role=' | grep -v -E '(aria-label|aria-labelledby)' | wc -l)
               if [ "$ARIA_ISSUES" -gt 0 ]; then
                 echo "### 🔴 ${ISSUE_COUNT}. ARIA Elements Without Accessible Names ($ARIA_ISSUES found)" >> analysis-result.txt
-                echo "**File:** \`$f\`" >> analysis-result.txt
-                echo "**WCAG Violation:** 4.1.2 Name, Role, Value (Level A)" >> analysis-result.txt
-                echo "**Impact:** Screen readers announce role but cannot identify the element's purpose" >> analysis-result.txt
-                echo "**Description:** Found $ARIA_ISSUES elements with ARIA roles but no accessible names. When you assign a role, you must also provide a way for assistive technologies to identify what the element does." >> analysis-result.txt
+                echo "**File:** \`$f\`" >> analysis_result.txt
+                echo "**WCAG Violation:** 4.1.2 Name, Role, Value (Level A)" >> analysis_result.txt
+                echo "**Impact:** Screen readers announce role but cannot identify the element's purpose" >> analysis_result.txt
+                echo "**Description:** Found $ARIA_ISSUES elements with ARIA roles but no accessible names. When you assign a role, you must also provide a way for assistive technologies to identify what the element does." >> analysis_result.txt
                 echo "" >> analysis_result.txt
                 echo "**How to Fix:**" >> analysis_result.txt
                 echo '```html' >> analysis_result.txt
@@ -253,9 +253,9 @@ jobs:
                   echo "" >> analysis-result.txt
                   echo "**Validation Tools:**" >> analysis-result.txt
                   echo "- [WebAIM Contrast Checker](https://webaim.org/resources/contrastchecker/)" >> analysis-result.txt
-                  echo "- [Colour Contrast Analyser](https://www.tpgi.com/color-contrast-checker/)" >> analysis-result.txt
-                  echo "- Chrome DevTools Accessibility panel" >> analysis-result.txt
-                  echo "" >> analysis-result.txt
+                  echo "- [Colour Contrast Analyser](https://www.tpgi.com/color-contrast-checker/)" >> analysis_result.txt
+                  echo "- Chrome DevTools Accessibility panel" >> analysis_result.txt
+                  echo "" >> analysis_result.txt
                   ISSUE_COUNT=$((ISSUE_COUNT + 1))
                   WARNING_ISSUES=$((WARNING_ISSUES + CONTRAST_ISSUES))
                   HAS_ISSUES=true
@@ -271,15 +271,15 @@ jobs:
                 echo "**Impact:** Inconsistent user experience and potential accessibility gaps" >> analysis-result.txt
                 echo "**Description:** Found $NON_SAFFRON regular HTML components that should use Saffron Design System equivalents for consistency and built-in accessibility." >> analysis-result.txt
                 echo "" >> analysis-result.txt
-                echo "**Recommended Replacements:**" >> analysis-result.txt
-                echo '```html' >> analysis-result.txt
-                echo '<!-- ❌ Replace with Saffron components -->' >> analysis-result.txt
-                echo '<button>Save</button> → <saf-button>Save</saf-button>' >> analysis-result.txt
-                echo '<input type="text"> → <saf-input></saf-input>' >> analysis-result.txt
-                echo '<select> → <saf-select></saf-select>' >> analysis-result.txt
-                echo '<textarea> → <saf-textarea></saf-textarea>' >> analysis-result.txt
-                echo '```' >> analysis-result.txt
-                echo "" >> analysis-result.txt
+                echo "**Recommended Replacements:**" >> analysis_result.txt
+                echo '```html' >> analysis_result.txt
+                echo '<!-- ❌ Replace with Saffron components -->' >> analysis_result.txt
+                echo '<button>Save</button> → <saf-button>Save</saf-button>' >> analysis_result.txt
+                echo '<input type="text"> → <saf-input></saf-input>' >> analysis_result.txt
+                echo '<select> → <saf-select></saf-select>' >> analysis_result.txt
+                echo '<textarea> → <saf-textarea></saf-textarea>' >> analysis_result.txt
+                echo '```' >> analysis_result.txt
+                echo "" >> analysis_result.txt
                 ISSUE_COUNT=$((ISSUE_COUNT + 1))
                 WARNING_ISSUES=$((WARNING_ISSUES + NON_SAFFRON))
                 HAS_ISSUES=true
@@ -294,24 +294,24 @@ jobs:
                   echo "**Standard:** Thomson Reuters Design System Policy" >> analysis-result.txt
                   echo "**Impact:** Inconsistent branding and difficult maintenance" >> analysis-result.txt
                   echo "**Description:** Found $NON_DESIGN_TOKENS hardcoded color values. Use design tokens from @saffron/core-styles for maintainable, accessible, and brand-consistent colors." >> analysis-result.txt
-                  echo "" >> analysis-result.txt
-                  echo "**How to Fix:**" >> analysis-result.txt
-                  echo '```scss' >> analysis-result.txt
+                  echo "" >> analysis_result.txt
+                  echo "**How to Fix:**" >> analysis_result.txt
+                  echo '```scss' >> analysis_result.txt
                   echo '// ❌ Bad: Hardcoded colors' >> analysis_result.txt
                   echo '.my-component {' >> analysis_result.txt
                   echo '  color: #1A1A1A;' >> analysis_result.txt
                   echo '  background-color: #FFFFFF;' >> analysis_result.txt
                   echo '  border-color: #E0E0E0;' >> analysis_result.txt
-                  echo '}' >> analysis_result.txt
-                  echo '' >> analysis_result.txt
-                  echo '// ✅ Good: Use Saffron design tokens' >> analysis_result.txt
-                  echo '.my-component {' >> analysis_result.txt
-                  echo '  color: var(--saf-color-background-inverse);' >> analysis_result.txt
-                  echo '  background-color: var(--saf-color-background-primary);' >> analysis_result.txt
-                  echo '  border-color: var(--saf-color-border-secondary);' >> analysis_result.txt
-                  echo '}' >> analysis_result.txt
-                  echo '```' >> analysis_result.txt
-                  echo "" >> analysis_result.txt
+                  echo '}' >> analysis result.txt
+                  echo '' >> analysis result.txt
+                  echo '// ✅ Good: Use Saffron design tokens' >> analysis result.txt
+                  echo '.my-component {' >> analysis result.txt
+                  echo '  color: var(--saf-color-background-inverse);' >> analysis result.txt
+                  echo '  background-color: var(--saf-color-background-primary);' >> analysis result.txt
+                  echo '  border-color: var(--saf-color-border-secondary);' >> analysis result.txt
+                  echo '}' >> analysis result.txt
+                  echo '```' >> analysis result.txt
+                  echo "" >> analysis result.txt
                   ISSUE_COUNT=$((ISSUE_COUNT + 1))
                   WARNING_ISSUES=$((WARNING_ISSUES + NON_DESIGN_TOKENS))
                   HAS_ISSUES=true
@@ -357,7 +357,7 @@ jobs:
           echo "After fixing the issues above, please verify accessibility with these manual tests:" >> analysis-result.txt
           echo "" >> analysis-result.txt
           echo "### Keyboard Navigation" >> analysis-result.txt
-          echo "- [ ] Tab through all interactive elements in logical order" >> analysis_result.txt
+          echo "- [ ] Tab through all interactive elements in logical order" >> analysis-result.txt
           echo "- [ ] Shift+Tab navigates backwards correctly" >> analysis_result.txt
           echo "- [ ] Enter/Space activates buttons and links" >> analysis_result.txt
           echo "- [ ] Escape closes modals and dropdowns" >> analysis_result.txt
