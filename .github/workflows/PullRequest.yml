@@ -100,28 +100,6 @@ jobs:
                 echo "**Impact:** Screen reader users cannot identify the purpose of these buttons" >> analysis-result.txt
                 echo "**Details:** Found $EMPTY_BUTTONS button elements without discernible text or accessible names, rendering them unusable for keyboard-only and screen reader users" >> analysis-result.txt
                 echo "" >> analysis-result.txt
-                
-                # Add suggestions for empty buttons
-                echo "**Suggestions:**" >> analysis-result.txt
-                echo "" >> analysis-result.txt
-                echo "* **Add accessible names to empty buttons:**" >> analysis-result.txt
-                echo "  * Use aria-label for buttons without visible text:" >> analysis-result.txt
-                echo "    ```html" >> analysis-result.txt
-                echo "    <button aria-label=\"Close dialog\">×</button>" >> analysis-result.txt
-                echo "    ```" >> analysis-result.txt
-                echo "  * Use aria-labelledby to reference existing text:" >> analysis-result.txt
-                echo "    ```html" >> analysis-result.txt
-                echo "    <span id=\"btn-desc\">Submit form</span>" >> analysis-result.txt
-                echo "    <button aria-labelledby=\"btn-desc\"></button>" >> analysis-result.txt
-                echo "    ```" >> analysis-result.txt
-                echo "  * For icon buttons, ensure proper labeling:" >> analysis-result.txt
-                echo "    ```html" >> analysis-result.txt
-                echo "    <button aria-label=\"Search\">" >> analysis-result.txt
-                echo "      <saf-icon name=\"search\"></saf-icon>" >> analysis-result.txt
-                echo "    </button>" >> analysis-result.txt
-                echo "    ```" >> analysis-result.txt
-                echo "" >> analysis-result.txt
-                
                 ISSUE_COUNT=$((ISSUE_COUNT + 1))
                 CRITICAL_ISSUES=$((CRITICAL_ISSUES + EMPTY_BUTTONS))
                 HAS_ISSUES=true
@@ -135,26 +113,6 @@ jobs:
                 echo "**Impact:** Screen reader users cannot understand the content or purpose of these images" >> analysis-result.txt
                 echo "**Details:** Found $MISSING_ALT image elements without alt attributes, preventing users with visual impairments from accessing this content" >> analysis-result.txt
                 echo "" >> analysis-result.txt
-                
-                # Add suggestions for missing alt text
-                echo "**Suggestions:**" >> analysis-result.txt
-                echo "" >> analysis-result.txt
-                echo "* **Add alt attributes to all images:**" >> analysis-result.txt
-                echo "  * Use descriptive alt text for informative images:" >> analysis-result.txt
-                echo "    ```html" >> analysis-result.txt
-                echo "    <img src=\"chart.png\" alt=\"Q4 sales increased by 27% compared to Q3\">" >> analysis-result.txt
-                echo "    ```" >> analysis-result.txt
-                echo "  * Use empty alt text for decorative images:" >> analysis-result.txt
-                echo "    ```html" >> analysis-result.txt
-                echo "    <img src=\"decorative-divider.png\" alt=\"\">" >> analysis-result.txt
-                echo "    ```" >> analysis-result.txt
-                echo "  * For complex images like charts, provide comprehensive descriptions:" >> analysis-result.txt
-                echo "    ```html" >> analysis-result.txt
-                echo "    <img src=\"complex-chart.png\" alt=\"Revenue breakdown by region\" aria-describedby=\"chart-desc\">" >> analysis-result.txt
-                echo "    <div id=\"chart-desc\" class=\"sr-only\">Chart shows North America: 45%, Europe: 30%, Asia: 20%, Other: 5%</div>" >> analysis-result.txt
-                echo "    ```" >> analysis-result.txt
-                echo "" >> analysis-result.txt
-                
                 ISSUE_COUNT=$((ISSUE_COUNT + 1))
                 CRITICAL_ISSUES=$((CRITICAL_ISSUES + MISSING_ALT))
                 HAS_ISSUES=true
@@ -168,26 +126,6 @@ jobs:
                 echo "**Impact:** Screen reader users cannot identify form field purpose, preventing form completion" >> analysis-result.txt
                 echo "**Details:** Found $UNLABELED_INPUTS input elements without associated labels, making forms inaccessible and unusable" >> analysis-result.txt
                 echo "" >> analysis-result.txt
-                
-                # Add suggestions for unlabeled inputs
-                echo "**Suggestions:**" >> analysis-result.txt
-                echo "" >> analysis-result.txt
-                echo "* **Add proper labels to form controls:**" >> analysis-result.txt
-                echo "  * Use explicit label elements (preferred method):" >> analysis-result.txt
-                echo "    ```html" >> analysis-result.txt
-                echo "    <label for=\"email-input\">Email Address</label>" >> analysis-result.txt
-                echo "    <input id=\"email-input\" type=\"email\">" >> analysis-result.txt
-                echo "    ```" >> analysis-result.txt
-                echo "  * Use aria-label for inputs without visible labels:" >> analysis-result.txt
-                echo "    ```html" >> analysis-result.txt
-                echo "    <input type=\"search\" aria-label=\"Search products\">" >> analysis-result.txt
-                echo "    ```" >> analysis-result.txt
-                echo "  * Use Saffron form components with built-in accessibility:" >> analysis-result.txt
-                echo "    ```html" >> analysis-result.txt
-                echo "    <saf-input label=\"Email Address\" type=\"email\"></saf-input>" >> analysis-result.txt
-                echo "    ```" >> analysis-result.txt
-                echo "" >> analysis-result.txt
-                
                 ISSUE_COUNT=$((ISSUE_COUNT + 1))
                 CRITICAL_ISSUES=$((CRITICAL_ISSUES + UNLABELED_INPUTS))
                 HAS_ISSUES=true
@@ -200,34 +138,7 @@ jobs:
                 echo "**WCAG Violation:** 2.1.1 Keyboard (Level A)" >> analysis-result.txt
                 echo "**Impact:** Keyboard-only users and those with motor disabilities cannot access these controls" >> analysis-result.txt
                 echo "**Details:** Found $KEYBOARD_ISSUES elements with onclick handlers but no keyboard event handlers, excluding users who cannot use a mouse" >> analysis-result.txt
-                echo "" >> analysis-result.txt
-                
-                # Add suggestions for keyboard accessibility
-                echo "**Suggestions:**" >> analysis-result.txt
-                echo "" >> analysis-result.txt
-                echo "* **Ensure keyboard operability for interactive elements:**" >> analysis-result.txt
-                echo "  * Add keyboard event handlers to interactive elements:" >> analysis-result.txt
-                echo "    ```javascript" >> analysis-result.txt
-                echo "    // React example" >> analysis-result.txt
-                echo "    <div " >> analysis-result.txt
-                echo "      onClick={handleClick}" >> analysis-result.txt
-                echo "      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleClick() }}" >> analysis-result.txt
-                echo "      role=\"button\"" >> analysis-result.txt
-                echo "      tabIndex=\"0\"" >> analysis-result.txt
-                echo "    >" >> analysis-result.txt
-                echo "      Click or press Enter" >> analysis-result.txt
-                echo "    </div>" >> analysis-result.txt
-                echo "    ```" >> analysis-result.txt
-                echo "  * Use semantic HTML elements like <button> instead of divs with click handlers:" >> analysis-result.txt
-                echo "    ```html" >> analysis-result.txt
-                echo "    <!-- ❌ Avoid -->" >> analysis-result.txt
-                echo "    <div onclick=\"doSomething()\">Click me</div>" >> analysis-result.txt
-                echo "" >> analysis-result.txt
-                echo "    <!-- ✅ Use instead -->" >> analysis-result.txt
-                echo "    <button onClick=\"doSomething()\">Click me</button>" >> analysis-result.txt
-                echo "    ```" >> analysis-result.txt
-                echo "" >> analysis-result.txt
-                
+                echo "" >> analysis_result.txt
                 ISSUE_COUNT=$((ISSUE_COUNT + 1))
                 CRITICAL_ISSUES=$((CRITICAL_ISSUES + KEYBOARD_ISSUES))
                 HAS_ISSUES=true
@@ -241,27 +152,6 @@ jobs:
                 echo "**Impact:** Screen readers announce these elements generically, without context or purpose" >> analysis-result.txt
                 echo "**Details:** Found $ARIA_ISSUES ARIA role elements without accessible names, failing to communicate their purpose to assistive technology users" >> analysis-result.txt
                 echo "" >> analysis-result.txt
-                
-                # Add suggestions for ARIA naming
-                echo "**Suggestions:**" >> analysis-result.txt
-                echo "" >> analysis-result.txt
-                echo "* **Provide names for elements with ARIA roles:**" >> analysis-result.txt
-                echo "  * Add aria-label to elements with roles:" >> analysis-result.txt
-                echo "    ```html" >> analysis-result.txt
-                echo "    <div role=\"button\" aria-label=\"Close dialog\">×</div>" >> analysis-result.txt
-                echo "    ```" >> analysis-result.txt
-                echo "  * Use aria-labelledby to reference existing text:" >> analysis-result.txt
-                echo "    ```html" >> analysis-result.txt
-                echo "    <h2 id=\"dialog-title\">Submit Form</h2>" >> analysis-result.txt
-                echo "    <div role=\"dialog\" aria-labelledby=\"dialog-title\">...</div>" >> analysis-result.txt
-                echo "    ```" >> analysis-result.txt
-                echo "  * For complex interactive widgets, include both label and description:" >> analysis-result.txt
-                echo "    ```html" >> analysis-result.txt
-                echo "    <div role=\"tabpanel\" aria-label=\"User Settings\" aria-describedby=\"panel-desc\">...</div>" >> analysis-result.txt
-                echo "    <p id=\"panel-desc\" class=\"sr-only\">Configure user preferences and account settings</p>" >> analysis-result.txt
-                echo "    ```" >> analysis-result.txt
-                echo "" >> analysis-result.txt
-                
                 ISSUE_COUNT=$((ISSUE_COUNT + 1))
                 CRITICAL_ISSUES=$((CRITICAL_ISSUES + ARIA_ISSUES))
                 HAS_ISSUES=true
@@ -273,35 +163,10 @@ jobs:
                 if [ "$CONTRAST_ISSUES" -gt 0 ]; then
                   echo "### ⚠️ ${ISSUE_COUNT}. [Warning - Perceivable] Potential Insufficient Color Contrast ($CONTRAST_ISSUES found) (\`$f\`)" >> analysis-result.txt
                   echo "**WCAG Requirement:** 1.4.3 Contrast (Minimum) (Level AA)" >> analysis-result.txt
-                  echo "**Impact:** Users with low vision or color blindness may struggle to read text with insufficient contrast" >> analysis-result.txt
-                  echo "**Details:** Found $CONTRAST_ISSUES color declarations requiring manual verification against WCAG contrast standards" >> analysis-result.txt
-                  echo "**Requirement:** 4.5:1 contrast ratio for normal text, 3:1 for large text (18pt+)" >> analysis-result.txt
-                  echo "" >> analysis-result.txt
-                  
-                  # Add suggestions for color contrast
-                  echo "**Suggestions:**" >> analysis-result.txt
-                  echo "" >> analysis-result.txt
-                  echo "* **Improve color contrast for better readability:**" >> analysis-result.txt
-                  echo "  * Use Saffron design tokens for automatically compliant contrast:" >> analysis-result.txt
-                  echo "    ```scss" >> analysis-result.txt
-                  echo "    /* ❌ Avoid hardcoded colors with potential contrast issues */" >> analysis-result.txt
-                  echo "    .text-element {" >> analysis-result.txt
-                  echo "      color: #767676; /* May fail on white backgrounds */" >> analysis-result.txt
-                  echo "      background-color: #f5f5f5;" >> analysis-result.txt
-                  echo "    }" >> analysis-result.txt
-                  echo "" >> analysis-result.txt
-                  echo "    /* ✅ Use Saffron design tokens for validated combinations */" >> analysis-result.txt
-                  echo "    .text-element {" >> analysis-result.txt
-                  echo "      color: var(--saf-color-text-primary);" >> analysis-result.txt
-                  echo "      background-color: var(--saf-color-background-primary);" >> analysis-result.txt
-                  echo "    }" >> analysis-result.txt
-                  echo "    ```" >> analysis-result.txt
-                  echo "  * Verify contrast ratios with tools like WebAIM Contrast Checker" >> analysis-result.txt
-                  echo "  * For custom colors, ensure at least:" >> analysis-result.txt
-                  echo "    * 4.5:1 ratio for normal text (< 18pt)" >> analysis-result.txt
-                  echo "    * 3:1 ratio for large text (≥ 18pt or bold ≥ 14pt)" >> analysis-result.txt
-                  echo "" >> analysis-result.txt
-                  
+                  echo "**Impact:** Users with low vision or color blindness may struggle to read text with insufficient contrast" >> analysis_result.txt
+                  echo "**Details:** Found $CONTRAST_ISSUES color declarations requiring manual verification against WCAG contrast standards" >> analysis_result.txt
+                  echo "**Requirement:** 4.5:1 contrast ratio for normal text, 3:1 for large text (18pt+)" >> analysis_result.txt
+                  echo "" >> analysis_result.txt
                   ISSUE_COUNT=$((ISSUE_COUNT + 1))
                   WARNING_ISSUES=$((WARNING_ISSUES + CONTRAST_ISSUES))
                   HAS_ISSUES=true
@@ -313,42 +178,9 @@ jobs:
               if [ "$NON_SAFFRON" -gt 0 ]; then
                 echo "### ⚠️ ${ISSUE_COUNT}. [Warning - Robust] Non-Compliant Custom Components ($NON_SAFFRON found) (\`$f\`)" >> analysis-result.txt
                 echo "**Standard:** Thomson Reuters Design System Policy" >> analysis-result.txt
-                echo "**Impact:** Custom components may lack consistent accessibility features provided by the design system" >> analysis-result.txt
-                echo "**Details:** Found $NON_SAFFRON regular HTML components that should use accessible Saffron equivalents with built-in ARIA support" >> analysis-result.txt
-                echo "" >> analysis-result.txt
-                
-                # Add suggestions for using Saffron components
-                echo "**Suggestions:**" >> analysis-result.txt
-                echo "" >> analysis-result.txt
-                echo "* **Replace standard HTML elements with Saffron components:**" >> analysis-result.txt
-                echo "  * Replace HTML buttons with Saffron buttons:" >> analysis-result.txt
-                echo "    ```html" >> analysis-result.txt
-                echo "    <!-- ❌ Avoid standard HTML button -->" >> analysis-result.txt
-                echo "    <button type=\"button\">Submit</button>" >> analysis-result.txt
-                echo "" >> analysis-result.txt
-                echo "    <!-- ✅ Use Saffron button -->" >> analysis-result.txt
-                echo "    <saf-button>Submit</saf-button>" >> analysis-result.txt
-                echo "    ```" >> analysis-result.txt
-                echo "  * Replace form controls with Saffron equivalents:" >> analysis-result.txt
-                echo "    ```html" >> analysis-result.txt
-                echo "    <!-- ❌ Avoid standard form elements -->" >> analysis-result.txt
-                echo "    <label for=\"name\">Name</label>" >> analysis-result.txt
-                echo "    <input id=\"name\" type=\"text\">" >> analysis-result.txt
-                echo "" >> analysis-result.txt
-                echo "    <!-- ✅ Use Saffron form components -->" >> analysis-result.txt
-                echo "    <saf-input label=\"Name\" required=\"true\"></saf-input>" >> analysis-result.txt
-                echo "    ```" >> analysis-result.txt
-                echo "  * Use Saffron layout components for consistent behavior:" >> analysis-result.txt
-                echo "    ```html" >> analysis-result.txt
-                echo "    <saf-card heading=\"User Profile\">" >> analysis-result.txt
-                echo "      <saf-stack spacing=\"medium\">" >> analysis-result.txt
-                echo "        <saf-input label=\"Full Name\"></saf-input>" >> analysis-result.txt
-                echo "        <saf-button>Update Profile</saf-button>" >> analysis-result.txt
-                echo "      </saf-stack>" >> analysis-result.txt
-                echo "    </saf-card>" >> analysis-result.txt
-                echo "    ```" >> analysis-result.txt
-                echo "" >> analysis-result.txt
-                
+                echo "**Impact:** Custom components may lack consistent accessibility features provided by the design system" >> analysis_result.txt
+                echo "**Details:** Found $NON_SAFFRON regular HTML components that should use accessible Saffron equivalents with built-in ARIA support" >> analysis_result.txt
+                echo "" >> analysis_result.txt
                 ISSUE_COUNT=$((ISSUE_COUNT + 1))
                 WARNING_ISSUES=$((WARNING_ISSUES + NON_SAFFRON))
                 HAS_ISSUES=true
@@ -359,47 +191,11 @@ jobs:
                 NON_DESIGN_TOKENS=$(echo "$CONTENT" | grep -E 'color.*#[a-fA-F0-9]{3,6}' | grep -v 'var(--saf-' | wc -l)
                 if [ "$NON_DESIGN_TOKENS" -gt 0 ]; then
                   echo "### ⚠️ ${ISSUE_COUNT}. [Warning - Perceivable] Hardcoded Colors Instead of Design Tokens ($NON_DESIGN_TOKENS found) (\`$f\`)" >> analysis-result.txt
-                  echo "**Standard:** Thomson Reuters Design System Policy" >> analysis-result.txt
-                  echo "**Impact:** Hardcoded colors may lead to inconsistent user experience and potential contrast issues" >> analysis-result.txt
-                  echo "**Details:** Found $NON_DESIGN_TOKENS hardcoded color values. Using design tokens ensures accessibility-validated color combinations" >> analysis-result.txt
-                  echo "**Example:** \`var(--saf-color-background-inverse)\` instead of \`#1A1A1A\`" >> analysis-result.txt
-                  echo "" >> analysis-result.txt
-                  
-                  # Add suggestions for design tokens
-                  echo "**Suggestions:**" >> analysis-result.txt
-                  echo "" >> analysis-result.txt
-                  echo "* **Replace hardcoded colors with Saffron design tokens:**" >> analysis-result.txt
-                  echo "  * Use semantic color tokens for proper theming support:" >> analysis-result.txt
-                  echo "    ```scss" >> analysis-result.txt
-                  echo "    /* ❌ Avoid hardcoded color values */" >> analysis-result.txt
-                  echo "    .element {" >> analysis-result.txt
-                  echo "      color: #1a1a1a;" >> analysis-result.txt
-                  echo "      background-color: #f2f2f2;" >> analysis-result.txt
-                  echo "      border: 1px solid #cccccc;" >> analysis-result.txt
-                  echo "    }" >> analysis-result.txt
-                  echo "" >> analysis-result.txt
-                  echo "    /* ✅ Use Saffron design tokens */" >> analysis-result.txt
-                  echo "    .element {" >> analysis-result.txt
-                  echo "      color: var(--saf-color-text-primary);" >> analysis-result.txt
-                  echo "      background-color: var(--saf-color-background-primary);" >> analysis-result.txt
-                  echo "      border: var(--saf-border-width-thin) solid var(--saf-color-border-primary);" >> analysis-result.txt
-                  echo "    }" >> analysis-result.txt
-                  echo "    ```" >> analysis-result.txt
-                  echo "  * For interactive states, use appropriate state tokens:" >> analysis-result.txt
-                  echo "    .button {" >> analysis-result.txt
-                  echo "      color: var(--saf-color-interactive-primary);" >> analysis-result.txt
-                  echo "" >> analysis-result.txt
-                  echo "      &:hover {" >> analysis-result.txt
-                  echo "        color: var(--saf-color-interactive-primary-hover);" >> analysis-result.txt
-                  echo "      }" >> analysis-result.txt
-                  echo "" >> analysis-result.txt
-                  echo "      &:focus {" >> analysis-result.txt
-                  echo "        outline: var(--saf-border-width-thick) solid var(--saf-color-interactive-primary-focus);" >> analysis-result.txt
-                  echo "      }" >> analysis-result.txt
-                  echo "    }" >> analysis-result.txt
-                  echo "    ```" >> analysis-result.txt
-                  echo "" >> analysis-result.txt
-                  
+                  echo "**Standard:** Thomson Reuters Design System Policy" >> analysis_result.txt
+                  echo "**Impact:** Hardcoded colors may lead to inconsistent user experience and potential contrast issues" >> analysis_result.txt
+                  echo "**Details:** Found $NON_DESIGN_TOKENS hardcoded color values. Using design tokens ensures accessibility-validated color combinations" >> analysis_result.txt
+                  echo "**Example:** \`var(--saf-color-background-inverse)\` instead of \`#1A1A1A\`" >> analysis_result.txt
+                  echo "" >> analysis_result.txt
                   ISSUE_COUNT=$((ISSUE_COUNT + 1))
                   WARNING_ISSUES=$((WARNING_ISSUES + NON_DESIGN_TOKENS))
                   HAS_ISSUES=true
@@ -437,44 +233,44 @@ jobs:
           echo "## 💡 Accessibility Best Practices" >> analysis-result.txt
           echo "" >> analysis-result.txt
           echo "### Quick Fixes:" >> analysis-result.txt
-          echo '```html' >> analysis-result.txt
-          echo '<!-- ✅ Button with label -->' >> analysis-result.txt
-          echo '<button aria-label="Close dialog">×</button>' >> analysis-result.txt
-          echo '' >> analysis-result.txt
-          echo '<!-- ✅ Image with alt text -->' >> analysis-result.txt
-          echo '<img src="chart.png" alt="Sales increased 25% in Q4">' >> analysis-result.txt
-          echo '' >> analysis-result.txt
-          echo '<!-- ✅ Saffron component with ARIA -->' >> analysis-result.txt
-          echo '<saf-button [a11yAriaLabel]="Save changes">Save</saf-button>' >> analysis-result.txt
-          echo '```' >> analysis-result.txt
-          echo "" >> analysis-result.txt
+          echo '```html' >> analysis_result.txt
+          echo '<!-- ✅ Button with label -->' >> analysis_result.txt
+          echo '<button aria-label="Close dialog">×</button>' >> analysis_result.txt
+          echo '' >> analysis_result.txt
+          echo '<!-- ✅ Image with alt text -->' >> analysis_result.txt
+          echo '<img src="chart.png" alt="Sales increased 25% in Q4">' >> analysis_result.txt
+          echo '' >> analysis_result.txt
+          echo '<!-- ✅ Saffron component with ARIA -->' >> analysis_result.txt
+          echo '<saf-button [a11yAriaLabel]="Save changes">Save</saf-button>' >> analysis_result.txt
+          echo '```' >> analysis_result.txt
+          echo "" >> analysis_result.txt
           
-          echo "### CSS/SCSS Best Practices:" >> analysis-result.txt
-          echo '```scss' >> analysis-result.txt
-          echo '// ✅ Use Saffron design tokens' >> analysis-result.txt
-          echo '.my-label {' >> analysis-result.txt
-          echo '  color: var(--saf-color-background-inverse);' >> analysis-result.txt
-          echo '  background-color: var(--saf-color-interactive-on-secondary-active);' >> analysis-result.txt
-          echo '}' >> analysis-result.txt
-          echo '```' >> analysis-result.txt
-          echo "" >> analysis-result.txt
+          echo "### CSS/SCSS Best Practices:" >> analysis_result.txt
+          echo '```scss' >> analysis_result.txt
+          echo '// ✅ Use Saffron design tokens' >> analysis_result.txt
+          echo '.my-label {' >> analysis_result.txt
+          echo '  color: var(--saf-color-background-inverse);' >> analysis_result.txt
+          echo '  background-color: var(--saf-color-interactive-on-secondary-active);' >> analysis_result.txt
+          echo '}' >> analysis_result.txt
+          echo '```' >> analysis_result.txt
+          echo "" >> analysis_result.txt
           
-          echo "### Testing Recommendations:" >> analysis-result.txt
-          echo "- [ ] Navigate using only Tab/Shift+Tab keys" >> analysis-result.txt
-          echo "- [ ] Test with screen reader (VoiceOver on Mac, NVDA on Windows)" >> analysis-result.txt
-          echo "- [ ] Verify 200% zoom functionality" >> analysis-result.txt
-          echo "- [ ] Check focus indicators are visible" >> analysis-result.txt
-          echo "- [ ] Run axe.run() in browser dev tools" >> analysis-result.txt
-          echo "- [ ] Validate color contrast ratios (4.5:1 normal text, 3:1 large text)" >> analysis-result.txt
-          echo "" >> analysis-result.txt
+          echo "### Testing Recommendations:" >> analysis_result.txt
+          echo "- [ ] Navigate using only Tab/Shift+Tab keys" >> analysis_result.txt
+          echo "- [ ] Test with screen reader (VoiceOver on Mac, NVDA on Windows)" >> analysis_result.txt
+          echo "- [ ] Verify 200% zoom functionality" >> analysis_result.txt
+          echo "- [ ] Check focus indicators are visible" >> analysis_result.txt
+          echo "- [ ] Run axe.run() in browser dev tools" >> analysis_result.txt
+          echo "- [ ] Validate color contrast ratios (4.5:1 normal text, 3:1 large text)" >> analysis_result.txt
+          echo "" >> analysis_result.txt
           
-          echo "## 📚 Resources" >> analysis-result.txt
-          echo "- [WCAG 2.1 Quick Reference](https://www.w3.org/WAI/WCAG21/quickref/)" >> analysis-result.txt
-          echo "- [Saffron Design System](https://saffrondesign.tr.com/)" >> analysis-result.txt
-          echo "- [axe DevTools Extension](https://www.deque.com/axe/devtools/)" >> analysis-result.txt
-          echo "- [Thomson Reuters Accessibility Policy](https://wiki.tr.com/display/DESIGN/Digital+Accessibility+Policy)" >> analysis-result.txt
-          echo "" >> analysis-result.txt
-          echo "*🤖 Automated analysis - Manual testing with screen readers recommended*" >> analysis-result.txt
+          echo "## 📚 Resources" >> analysis_result.txt
+          echo "- [WCAG 2.1 Quick Reference](https://www.w3.org/WAI/WCAG21/quickref/)" >> analysis_result.txt
+          echo "- [Saffron Design System](https://saffrondesign.tr.com/)" >> analysis_result.txt
+          echo "- [axe DevTools Extension](https://www.deque.com/axe/devtools/)" >> analysis_result.txt
+          echo "- [Thomson Reuters Accessibility Policy](https://wiki.tr.com/display/DESIGN/Digital+Accessibility+Policy)" >> analysis_result.txt
+          echo "" >> analysis_result.txt
+          echo "*🤖 Automated analysis - Manual testing with screen readers recommended*" >> analysis_result.txt
           
           echo "result=$(base64 -w 0 < analysis-result.txt)" >> $GITHUB_OUTPUT
 
