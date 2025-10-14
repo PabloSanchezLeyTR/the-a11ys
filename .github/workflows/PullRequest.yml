@@ -188,26 +188,15 @@ jobs:
           PROMPT_B64=$(base64 < prompt.txt)
           echo "prompt_b64=$PROMPT_B64" >> $GITHUB_OUTPUT
 
-      - name: Debug - Check available models
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          echo "Testing GitHub Models API access..."
-          curl -s https://models.inference.ai.azure.com/models \
-            -H "Authorization: Bearer $GITHUB_TOKEN" \
-            -H "Content-Type: application/json" || echo "Failed to access models endpoint"
-
       - name: Call GitHub Models API
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "${{ steps.prompt.outputs.prompt_b64 }}" | base64 -d > prompt.txt
           PAYLOAD=$(jq -Rs '{model: "gpt-4o", messages: [{role: "user", content: .}]}' < prompt.txt)
-          echo "Calling GitHub Models API..."
           RESPONSE=$(curl -s -X POST https://models.inference.ai.azure.com/chat/completions \
             -H "Authorization: Bearer $GITHUB_TOKEN" \
             -H "Content-Type: application/json" \
-            -H "extra-parameters: pass-through" \
             -d "$PAYLOAD")
           echo "$RESPONSE" > ai-response.json
           
@@ -215,70 +204,6 @@ jobs:
           if echo "$RESPONSE" | grep -q "models permission"; then
             echo "GitHub Models not enabled. Creating informative comment instead."
             echo '{"choices": [{"message": {"content": "⚠️ **GitHub Models API Not Configured**\n\nThis repository needs GitHub Models enabled to provide AI-powered accessibility reviews.\n\n**To enable:**\n1. Go to Repository Settings → Actions → General\n2. Enable GitHub Models access\n3. Re-run this workflow\n\n**Manual Review Checklist:**\n- 📢 Check ARIA labels and semantic HTML\n- ⌨️ Verify keyboard navigation\n- 👁️ Validate color contrast (WCAG AA: 4.5:1)\n- 🎨 Use Saffron components and design tokens"}}]}' > ai-response.json
-          fi
-          
-          cat ai-response.json
-
-      - name: Call GitHub Copilot API
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          echo "${{ steps.prompt.outputs.prompt_b64 }}" | base64 -d > prompt.txt
-          PROMPT_CONTENT=$(cat prompt.txt)
-          
-          # Use GitHub's GraphQL API to call Copilot
-          GRAPHQL_PAYLOAD=$(jq -n --arg query "mutation {
-            copilotChat(input: {
-              message: $(echo "$PROMPT_CONTENT" | jq -Rs .)
-            }) {
-              response
-            }
-          }" '{query: $query}')
-          
-          RESPONSE=$(curl -s -X POST https://api.github.com/graphql \
-            -H "Authorization: Bearer $GITHUB_TOKEN" \
-            -H "Content-Type: application/json" \
-            -d "$GRAPHQL_PAYLOAD")
-          
-          echo "$RESPONSE" > ai-response-raw.json
-          
-          # Extract the response or create a fallback message
-          if echo "$RESPONSE" | jq -e '.data.copilotChat.response' > /dev/null 2>&1; then
-            CHAT_RESPONSE=$(echo "$RESPONSE" | jq -r '.data.copilotChat.response')
-            echo "{\"choices\": [{\"message\": {\"content\": $(echo "$CHAT_RESPONSE" | jq -Rs .)}}]}" > ai-response.json
-          else
-            echo "Copilot API failed, using manual checklist..."
-            MANUAL_CHECKLIST="## 📋 Manual Accessibility Review Required
-
-GitHub Copilot API is not available. Please manually review the following:
-
-### 📢 Screen Reader & Assistive Technology Support
-- [ ] All buttons/links have accessible names
-- [ ] Images have descriptive alt text
-- [ ] Form inputs have proper labels
-- [ ] ARIA roles and landmarks are used correctly
-- [ ] Semantic HTML is used where appropriate
-
-### ⌨️ Keyboard Navigation & Motor Accessibility
-- [ ] All interactive elements are keyboard accessible
-- [ ] Focus indicators are visible (min 2px, 3:1 contrast)
-- [ ] Tab order is logical
-- [ ] Click handlers have keyboard equivalents (Enter/Space)
-
-### 👁️ Visual Accessibility & Color Perception
-- [ ] Text contrast meets WCAG AA (4.5:1 normal, 3:1 large)
-- [ ] Information is not conveyed by color alone
-- [ ] Design tokens from @saffron/core-styles are used
-- [ ] No hardcoded color values
-
-### 🎨 Design System Consistency
-- [ ] Saffron components used instead of native HTML (saf-button, saf-input, etc.)
-- [ ] Design tokens used for spacing and typography
-- [ ] Code follows repository patterns
-
-**Reference:** [WCAG 2.1 AA Guidelines](https://www.w3.org/TR/WCAG21/)
-"
-            echo "{\"choices\": [{\"message\": {\"content\": $(echo "$MANUAL_CHECKLIST" | jq -Rs .)}}]}" > ai-response.json
           fi
           
           cat ai-response.json
