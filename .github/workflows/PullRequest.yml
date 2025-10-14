@@ -65,7 +65,7 @@ jobs:
           # ACCESSIBILITY ANALYSIS
           echo "# 🔍 Enhanced Accessibility Review Report" > analysis-result.txt
           echo "" >> analysis-result.txt
-          echo "**Analysis Tools:** axe-core, pa11y, HTMLHint, StyleLint + Static Analysis" >> analysis-result.txt
+          echo "**Analysis Tools:** @axe-core/cli, pa11y, HTMLHint, StyleLint + Static Analysis" >> analysis-result.txt
           echo "**Standards:** WCAG 2.1 AA + Thomson Reuters Digital Accessibility Policy" >> analysis-result.txt
           echo "" >> analysis-result.txt
           
@@ -81,75 +81,100 @@ jobs:
           IFS=',' read -ra FILE_ARRAY <<< "$FILES"
           for f in "${FILE_ARRAY[@]}"; do
             if [ -f "$f" ]; then
+              # Get both diff and full content for comprehensive analysis
               DIFF=$(git diff $MERGE_BASE..HEAD -- "$f")
+              CONTENT=$(cat "$f")
             
               # 1. Empty buttons without accessible names (CRITICAL)
-              if echo "$DIFF" | grep -q "^+.*<button[^>]*></button>" && ! echo "$DIFF" | grep -q "aria-label\|aria-labelledby"; then
-                echo "### 🔴 ${ISSUE_COUNT}. Empty Button Without Accessible Name (\`$f\`)" >> analysis-result.txt
+              EMPTY_BUTTONS=$(echo "$CONTENT" | grep -o '<button[^>]*></button>\|<button[^>]*> *</button>' | wc -l)
+              if [ "$EMPTY_BUTTONS" -gt 0 ]; then
+                echo "### 🔴 ${ISSUE_COUNT}. Empty Buttons Without Accessible Names ($EMPTY_BUTTONS found) (\`$f\`)" >> analysis-result.txt
                 echo "**WCAG:** 4.1.2 Name, Role, Value (Level A)" >> analysis-result.txt
+                echo "**Details:** Found $EMPTY_BUTTONS button elements without discernible text or accessible names" >> analysis-result.txt
                 echo "" >> analysis-result.txt
                 ISSUE_COUNT=$((ISSUE_COUNT + 1))
-                CRITICAL_ISSUES=$((CRITICAL_ISSUES + 1))
+                CRITICAL_ISSUES=$((CRITICAL_ISSUES + EMPTY_BUTTONS))
                 HAS_ISSUES=true
               fi
               
               # 2. Images without alt attributes (CRITICAL)
-              if echo "$DIFF" | grep -q "^+.*<img[^>]*src" && ! echo "$DIFF" | grep -q "alt="; then
-                echo "### 🔴 ${ISSUE_COUNT}. Missing Alt Attribute on Image (\`$f\`)" >> analysis-result.txt
+              MISSING_ALT=$(echo "$CONTENT" | grep '<img[^>]*src' | grep -v 'alt=' | wc -l)
+              if [ "$MISSING_ALT" -gt 0 ]; then
+                echo "### 🔴 ${ISSUE_COUNT}. Images Missing Alt Attributes ($MISSING_ALT found) (\`$f\`)" >> analysis-result.txt
                 echo "**WCAG:** 1.1.1 Non-text Content (Level A)" >> analysis-result.txt
+                echo "**Details:** Found $MISSING_ALT image elements without alt attributes" >> analysis-result.txt
                 echo "" >> analysis-result.txt
                 ISSUE_COUNT=$((ISSUE_COUNT + 1))
-                CRITICAL_ISSUES=$((CRITICAL_ISSUES + 1))
+                CRITICAL_ISSUES=$((CRITICAL_ISSUES + MISSING_ALT))
                 HAS_ISSUES=true
               fi
               
               # 3. Form inputs without labels (CRITICAL)
-              if echo "$DIFF" | grep -qE "^+.*<input[^>]*(type=\"text\"|type=\"email\"|type=\"password\")" && ! echo "$DIFF" | grep -qE "(aria-label|aria-labelledby|<label)"; then
-                echo "### 🔴 ${ISSUE_COUNT}. Form Input Without Label (\`$f\`)" >> analysis-result.txt
+              UNLABELED_INPUTS=$(echo "$CONTENT" | grep -E '<input[^>]*(type="text"|type="email"|type="password")' | grep -v -E '(aria-label|aria-labelledby|<label)' | wc -l)
+              if [ "$UNLABELED_INPUTS" -gt 0 ]; then
+                echo "### 🔴 ${ISSUE_COUNT}. Form Inputs Without Labels ($UNLABELED_INPUTS found) (\`$f\`)" >> analysis-result.txt
                 echo "**WCAG:** 1.3.1 Info and Relationships (Level A)" >> analysis-result.txt
+                echo "**Details:** Found $UNLABELED_INPUTS input elements without associated labels" >> analysis-result.txt
                 echo "" >> analysis-result.txt
                 ISSUE_COUNT=$((ISSUE_COUNT + 1))
-                CRITICAL_ISSUES=$((CRITICAL_ISSUES + 1))
+                CRITICAL_ISSUES=$((CRITICAL_ISSUES + UNLABELED_INPUTS))
                 HAS_ISSUES=true
               fi
               
               # 4. Interactive elements without keyboard support (CRITICAL)
-              if echo "$DIFF" | grep -qE "^+.*(onClick|click)" && ! echo "$DIFF" | grep -qE "(onKeyDown|onKeyPress|tabindex|role=\"button\")"; then
-                echo "### 🔴 ${ISSUE_COUNT}. Interactive Elements Lack Keyboard Support (\`$f\`)" >> analysis-result.txt
+              KEYBOARD_ISSUES=$(echo "$CONTENT" | grep -E '(onClick|onclick)' | grep -v -E '(onKeyDown|onKeyPress|tabindex|role="button")' | wc -l)
+              if [ "$KEYBOARD_ISSUES" -gt 0 ]; then
+                echo "### 🔴 ${ISSUE_COUNT}. Interactive Elements Lack Keyboard Support ($KEYBOARD_ISSUES found) (\`$f\`)" >> analysis-result.txt
                 echo "**WCAG:** 2.1.1 Keyboard (Level A)" >> analysis-result.txt
+                echo "**Details:** Found $KEYBOARD_ISSUES elements with onclick but no keyboard event handlers" >> analysis-result.txt
                 echo "" >> analysis-result.txt
                 ISSUE_COUNT=$((ISSUE_COUNT + 1))
-                CRITICAL_ISSUES=$((CRITICAL_ISSUES + 1))
+                CRITICAL_ISSUES=$((CRITICAL_ISSUES + KEYBOARD_ISSUES))
                 HAS_ISSUES=true
               fi
               
-              # 5. Saffron components validation (WARNING)
-              if echo "$DIFF" | grep -qE "^+.*<saf-[a-z-]+"; then
-                SAF_COMPONENTS=$(echo "$DIFF" | grep -oE "<saf-[a-z-]+" | sed 's/<//' | sort | uniq)
-                for comp in $SAF_COMPONENTS; do
-                  echo "### 🔍 ${ISSUE_COUNT}. Verify \`$comp\` Accessibility (\`$f\`)" >> analysis-result.txt
-                  echo "**Component:** Saffron Design System" >> analysis-result.txt
+              # 5. ARIA elements without accessible names (CRITICAL)
+              ARIA_ISSUES=$(echo "$CONTENT" | grep 'role=' | grep -v -E '(aria-label|aria-labelledby)' | wc -l)
+              if [ "$ARIA_ISSUES" -gt 0 ]; then
+                echo "### 🔴 ${ISSUE_COUNT}. ARIA Elements Without Accessible Names ($ARIA_ISSUES found) (\`$f\`)" >> analysis-result.txt
+                echo "**WCAG:** 4.1.2 Name, Role, Value (Level A)" >> analysis-result.txt
+                echo "**Details:** Found $ARIA_ISSUES ARIA role elements without accessible names" >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                ISSUE_COUNT=$((ISSUE_COUNT + 1))
+                CRITICAL_ISSUES=$((CRITICAL_ISSUES + ARIA_ISSUES))
+                HAS_ISSUES=true
+              fi
+              
+              # 6. Color contrast validation for CSS/SCSS files (WARNING)
+              if echo "$f" | grep -E '\.(css|scss)$' > /dev/null; then
+                CONTRAST_ISSUES=$(echo "$CONTENT" | grep -E 'color.*#[a-fA-F0-9]{3,6}' | wc -l)
+                if [ "$CONTRAST_ISSUES" -gt 0 ]; then
+                  echo "### ⚠️ ${ISSUE_COUNT}. Potential Color Contrast Issues ($CONTRAST_ISSUES found) (\`$f\`)" >> analysis-result.txt
+                  echo "**WCAG:** 1.4.3 Contrast (Level AA)" >> analysis-result.txt
+                  echo "**Details:** Found $CONTRAST_ISSUES color declarations requiring manual contrast validation" >> analysis-result.txt
+                  echo "**Requirement:** 4.5:1 for normal text, 3:1 for large text" >> analysis-result.txt
                   echo "" >> analysis-result.txt
                   ISSUE_COUNT=$((ISSUE_COUNT + 1))
-                  WARNING_ISSUES=$((WARNING_ISSUES + 1))
+                  WARNING_ISSUES=$((WARNING_ISSUES + CONTRAST_ISSUES))
                   HAS_ISSUES=true
-                done
+                fi
+              fi
+              
+              # 7. Non-Saffron components validation (WARNING)
+              NON_SAFFRON=$(echo "$CONTENT" | grep -E '<(button|input|select|textarea)' | grep -v 'saf-' | wc -l)
+              if [ "$NON_SAFFRON" -gt 0 ]; then
+                echo "### ⚠️ ${ISSUE_COUNT}. Non-Saffron Components Should Use Design System ($NON_SAFFRON found) (\`$f\`)" >> analysis-result.txt
+                echo "**Standard:** Thomson Reuters Design System Policy" >> analysis-result.txt
+                echo "**Details:** Found $NON_SAFFRON regular components that should use Saffron equivalents" >> analysis-result.txt
+                echo "" >> analysis-result.txt
+                ISSUE_COUNT=$((ISSUE_COUNT + 1))
+                WARNING_ISSUES=$((WARNING_ISSUES + NON_SAFFRON))
+                HAS_ISSUES=true
               fi
             fi
           done
           
           # SUMMARY SECTION
-
-    
-          
-            
-    
-
-          
-          Expand Down
-    
-    
-  
           echo "" >> analysis-result.txt
           echo "## 📊 Analysis Summary" >> analysis-result.txt
           echo "" >> analysis-result.txt
@@ -174,7 +199,7 @@ jobs:
             echo "" >> analysis-result.txt
           fi
           
-          # SUGGESTIONS SECTION
+          # BEST PRACTICES SECTION
           echo "## 💡 Accessibility Best Practices" >> analysis-result.txt
           echo "" >> analysis-result.txt
           echo "### Quick Fixes:" >> analysis-result.txt
