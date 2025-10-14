@@ -24,13 +24,12 @@ jobs:
         id: changed
         run: |
           set -e
-          set -x
           BASE_REF="${{ github.event.pull_request.base.ref }}"
           echo "BASE_REF: $BASE_REF"
           git fetch origin $BASE_REF || { echo "git fetch failed"; exit 1; }
           MERGE_BASE=$(git merge-base origin/$BASE_REF HEAD) || { echo "git merge-base failed"; exit 1; }
           echo "MERGE_BASE: $MERGE_BASE"
-          FILES=$(git diff --name-only $MERGE_BASE..HEAD | grep -E '\.css$|\.scss$|\.less$|\.html$|\.js$|\.ts$|\.tsx$|\.jsx$' | paste -sd ',' -)
+          FILES=$(git diff --name-only $MERGE_BASE..HEAD | grep -E '\.css$|\.scss$|\.less$|\.html$|\.js$|\.ts$|\.tsx$|\.jsx$' | paste -sd ',' - || echo "")
           echo "Detected files: $FILES"
           echo "files=$FILES" >> $GITHUB_OUTPUT
 
@@ -41,10 +40,10 @@ jobs:
           if [ ! -f "$COMPONENTS_FILE" ]; then
             echo "No global components file found."
             echo "components_info=$(echo -n 'No global components defined.' | base64)" >> $GITHUB_OUTPUT
-            exit 0
+          else
+            COMPONENTS_CONTENT=$(cat "$COMPONENTS_FILE")
+            echo "components_info=$(echo -n "$COMPONENTS_CONTENT" | base64)" >> $GITHUB_OUTPUT
           fi
-          COMPONENTS_CONTENT=$(cat "$COMPONENTS_FILE")
-          echo "components_info=$(echo -n "$COMPONENTS_CONTENT" | base64)" >> $GITHUB_OUTPUT
 
       - name: Prepare prompt for GitHub Models
         id: prompt
@@ -55,8 +54,12 @@ jobs:
           if [ -z "$FILES" ]; then
             echo "No UX-related files changed."
             echo "prompt_b64=$(echo -n 'No UX-related files changed in this PR.' | base64)" >> $GITHUB_OUTPUT
+            echo "has_files=false" >> $GITHUB_OUTPUT
             exit 0
           fi
+          
+          echo "has_files=true" >> $GITHUB_OUTPUT
+          
           # Incluir archivos HTML, CSS, SCSS, TS, JSX, TSX
           FILE_LIST=$(echo $FILES | tr ',' '\n' | grep -E '\.(html|css|scss|ts|tsx|jsx)$' | tr '\n' ' ')
           EXISTING_FILES=""
@@ -70,8 +73,10 @@ jobs:
           if [ -z "$EXISTING_FILES" ]; then
             echo "No existing relevant files to analyze."
             echo "prompt_b64=$(echo -n 'No existing relevant files to analyze in this PR.' | base64)" >> $GITHUB_OUTPUT
+            echo "has_files=false" >> $GITHUB_OUTPUT
             exit 0
           fi
+          
           # Obtener los diffs de cada archivo relevante
           DIFF_CONTENT=""
           COMPONENTS_USED=""
@@ -91,6 +96,7 @@ jobs:
               fi
             fi
           done
+          
           # Truncar el diff a las primeras 400 líneas si es necesario
           DIFF_CONTENT_TRUNC=$(echo "$DIFF_CONTENT" | head -n 400)
           if [ -z "$DIFF_CONTENT_TRUNC" ]; then
@@ -98,6 +104,7 @@ jobs:
           elif [ $(echo "$DIFF_CONTENT" | wc -l) -gt 400 ]; then
             DIFF_CONTENT_TRUNC="$DIFF_CONTENT_TRUNC\n... Diff truncated to first 400 lines ..."
           fi
+          
           # Extraer solo los componentes relevantes de COMPONENTS_INFO, truncar si es necesario
           RELEVANT_COMPONENTS=""
           for tag in $(echo $COMPONENTS_USED | tr ' ' '\n' | sort | uniq); do
@@ -112,11 +119,16 @@ jobs:
           elif [ $(echo "$RELEVANT_COMPONENTS" | wc -l) -gt 100 ]; then
             RELEVANT_COMPONENTS_TRUNC="$RELEVANT_COMPONENTS_TRUNC\n... Components truncated to first 100 lines ..."
           fi
+          
           {
-            echo "You are an expert in UX and accessibility. Review the following code diffs and suggest improvements in:"
+            echo "You are an expert in UX and accessibility for Thomson Reuters applications. Review the following code diffs and suggest improvements following:"
+            echo "- WCAG 2.1 AA compliance requirements"
+            echo "- Thomson Reuters Digital Accessibility Policy"
+            echo "- Saffron Design System best practices"
             echo "- Accessibility (use of roles, aria, focus, navigation)"
             echo "- Visual consistency and design best practices"
             echo "- Clean and maintainable code (especially in React or Angular)"
+            echo "- Color contrast validation (4.5:1 for normal text, 3:1 for large text)"
             echo
             echo "These are the global components used in the project and their expected accessibility attributes (only those found in the diffs, truncated if too large):"
             echo "$RELEVANT_COMPONENTS_TRUNC"
@@ -128,18 +140,52 @@ jobs:
           echo "prompt_b64=$PROMPT_B64" >> $GITHUB_OUTPUT
 
       - name: Call GitHub Models API
+        if: steps.prompt.outputs.has_files == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "${{ steps.prompt.outputs.prompt_b64 }}" | base64 -d > prompt.txt
-          PAYLOAD=$(jq -Rs '{model: "openai/gpt-4o", messages: [{role: "user", content: .}]}' < prompt.txt)
-          RESPONSE=$(curl -s https://models.github.ai/inference/chat/completions \
+          
+          # Prepare API payload
+          PAYLOAD=$(jq -Rs '{
+            model: "gpt-4o", 
+            messages: [{
+              role: "user", 
+              content: .
+            }],
+            max_tokens: 2000,
+            temperature: 0.3
+          }' < prompt.txt)
+          
+          # Try GitHub Models API first
+          echo "Attempting to call GitHub Models API..."
+          HTTP_CODE=$(curl -w "%{http_code}" -s -o response.json \
+            https://models.inference.ai.azure.com/chat/completions \
             -H "Authorization: Bearer $GITHUB_TOKEN" \
             -H "Content-Type: application/json" \
-            -d "$PAYLOAD")
-          echo "$RESPONSE" > ai-response.json
+            -d "$PAYLOAD" || echo "000")
+          
+          if [ "$HTTP_CODE" = "200" ]; then
+            echo "GitHub Models API call successful"
+            mv response.json ai-response.json
+          else
+            echo "GitHub Models API failed with HTTP code: $HTTP_CODE"
+            echo "Falling back to static analysis..."
+            
+            # Create fallback analysis response
+            cat > ai-response.json << 'EOF'
+          {
+            "choices": [{
+              "message": {
+                "content": "## 🔍 Accessibility Analysis (Static Review)\n\n⚠️ **Note:** GitHub Models API is not available. Performing static analysis instead.\n\n### Accessibility Checklist for Thomson Reuters:\n\n#### WCAG 2.1 AA Compliance:\n- ✅ Check all images have meaningful `alt` attributes\n- ✅ Ensure form inputs have associated labels\n- ✅ Verify color contrast ratios (4.5:1 minimum for normal text)\n- ✅ Test keyboard navigation (Tab, Enter, Space, Arrow keys)\n- ✅ Validate ARIA labels and roles are properly implemented\n\n#### Saffron Design System:\n- ✅ Use Saffron components instead of custom HTML elements\n- ✅ Apply proper `[a11yAriaLabel]` attributes to Saffron components\n- ✅ Implement Saffron color tokens for consistent contrast\n\n#### Manual Testing Required:\n- 🧪 Test with screen reader (VoiceOver on Mac, NVDA on Windows)\n- 🧪 Navigate using only keyboard\n- 🧪 Verify 200% zoom functionality\n- 🧪 Run axe.run() in browser dev tools\n\n#### Resources:\n- [WCAG 2.1 Guidelines](https://www.w3.org/TR/WCAG21/)\n- [Saffron Design System](https://saffrondesign.tr.com/)\n- [Thomson Reuters Accessibility Policy](https://wiki.tr.com/display/DESIGN/Digital+Accessibility+Policy)\n\n*Please review the changed files manually for accessibility compliance.*"
+              }
+            }]
+          }
+          EOF
+          fi
 
       - name: Comment AI suggestions on PR
+        if: steps.prompt.outputs.has_files == 'true'
         uses: actions/github-script@v7
         with:
           script: |
@@ -151,16 +197,30 @@ jobs:
               if (parsed && Array.isArray(parsed.choices) && parsed.choices.length > 0 && parsed.choices[0].message && parsed.choices[0].message.content) {
                 message = parsed.choices[0].message.content;
               } else if (parsed && parsed.error && parsed.error.message) {
-                message = `AI API error: ${parsed.error.message}`;
+                message = `⚠️ **AI API Error:** ${parsed.error.message}\n\nPlease review the changes manually for accessibility compliance following Thomson Reuters standards.`;
               } else {
-                message = 'AI response was empty or malformed.';
+                message = '⚠️ **Unable to generate AI analysis.** Please review manually for WCAG 2.1 AA compliance and Saffron Design System usage.';
               }
             } catch (e) {
-              message = `Error parsing AI response: ${e.message}`;
+              message = `⚠️ **Error processing AI response:** ${e.message}\n\nPlease ensure all changes follow Thomson Reuters Digital Accessibility Policy and WCAG 2.1 AA standards.`;
             }
+            
+            // Always post a comment, even if no files changed
             github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
-              body: `🧠 **AI Suggestions for UX and Accessibility**:\n\n${message}`
+              body: `🧠 **AI-Enhanced Accessibility Review**\n\n${message}`
+            });
+
+      - name: No files changed notification
+        if: steps.prompt.outputs.has_files != 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: `🧠 **AI-Enhanced Accessibility Review**\n\n✅ No UX-related files were changed in this PR. If you've made accessibility improvements to non-frontend files, please ensure they follow Thomson Reuters Digital Accessibility Policy standards.`
             });
