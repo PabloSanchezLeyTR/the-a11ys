@@ -108,7 +108,7 @@ jobs:
                 echo "  * Use aria-label for buttons without visible text:" >> analysis-result.txt
                 echo "    ```html" >> analysis-result.txt
                 echo "    <button aria-label=\"Close dialog\">×</button>" >> analysis-result.txt
-                echo "    ```" >> analysis_result.txt
+                echo "    ```" >> analysis-result.txt
                 echo "  * Use aria-labelledby to reference existing text:" >> analysis_result.txt
                 echo "    ```html" >> analysis_result.txt
                 echo "    <span id=\"btn-desc\">Submit form</span>" >> analysis_result.txt
@@ -138,7 +138,7 @@ jobs:
                 
                 # Add suggestions for missing alt text
                 echo "**Suggestions:**" >> analysis-result.txt
-                echo "" >> analysis_result.txt
+                echo "" >> analysis-result.txt
                 echo "* **Add alt attributes to all images:**" >> analysis_result.txt
                 echo "  * Use descriptive alt text for informative images:" >> analysis_result.txt
                 echo "    ```html" >> analysis_result.txt
@@ -171,7 +171,7 @@ jobs:
                 
                 # Add suggestions for unlabeled inputs
                 echo "**Suggestions:**" >> analysis-result.txt
-                echo "" >> analysis_result.txt
+                echo "" >> analysis-result.txt
                 echo "* **Add proper labels to form controls:**" >> analysis_result.txt
                 echo "  * Use explicit label elements (preferred method):" >> analysis_result.txt
                 echo "    ```html" >> analysis_result.txt
@@ -203,8 +203,8 @@ jobs:
                 echo "" >> analysis-result.txt
                 
                 # Add suggestions for keyboard accessibility
-                echo "**Suggestions:**" >> analysis_result.txt
-                echo "" >> analysis_result.txt
+                echo "**Suggestions:**" >> analysis-result.txt
+                echo "" >> analysis-result.txt
                 echo "* **Ensure keyboard operability for interactive elements:**" >> analysis_result.txt
                 echo "  * Add keyboard event handlers to interactive elements:" >> analysis_result.txt
                 echo "    ```javascript" >> analysis_result.txt
@@ -240,11 +240,11 @@ jobs:
                 echo "**WCAG Violation:** 4.1.2 Name, Role, Value (Level A)" >> analysis-result.txt
                 echo "**Impact:** Screen readers announce these elements generically, without context or purpose" >> analysis-result.txt
                 echo "**Details:** Found $ARIA_ISSUES ARIA role elements without accessible names, failing to communicate their purpose to assistive technology users" >> analysis-result.txt
-                echo "" >> analysis_result.txt
+                echo "" >> analysis-result.txt
                 
                 # Add suggestions for ARIA naming
-                echo "**Suggestions:**" >> analysis_result.txt
-                echo "" >> analysis_result.txt
+                echo "**Suggestions:**" >> analysis-result.txt
+                echo "" >> analysis-result.txt
                 echo "* **Provide names for elements with ARIA roles:**" >> analysis_result.txt
                 echo "  * Add aria-label to elements with roles:" >> analysis_result.txt
                 echo "    ```html" >> analysis_result.txt
@@ -280,7 +280,7 @@ jobs:
                   
                   # Add suggestions for color contrast
                   echo "**Suggestions:**" >> analysis-result.txt
-                  echo "" >> analysis_result.txt
+                  echo "" >> analysis-result.txt
                   echo "* **Improve color contrast for better readability:**" >> analysis_result.txt
                   echo "  * Use Saffron design tokens for automatically compliant contrast:" >> analysis_result.txt
                   echo "    ```scss" >> analysis_result.txt
@@ -383,23 +383,23 @@ jobs:
                   echo "      color: var(--saf-color-text-primary);" >> analysis_result.txt
                   echo "      background-color: var(--saf-color-background-primary);" >> analysis_result.txt
                   echo "      border: var(--saf-border-width-thin) solid var(--saf-color-border-primary);" >> analysis_result.txt
-                  echo "    }" >> analysis_result.txt
-                  echo "    ```" >> analysis_result.txt
-                  echo "  * For interactive states, use appropriate state tokens:" >> analysis_result.txt
-                  echo "    ```scss" >> analysis_result.txt
-                  echo "    .button {" >> analysis_result.txt
-                  echo "      color: var(--saf-color-interactive-primary);" >> analysis_result.txt
-                  echo "" >> analysis_result.txt
-                  echo "      &:hover {" >> analysis_result.txt
-                  echo "        color: var(--saf-color-interactive-primary-hover);" >> analysis_result.txt
-                  echo "      }" >> analysis_result.txt
+                  echo "    }" >> analysis result.txt
+                  echo "    ```" >> analysis result.txt
+                  echo "  * For interactive states, use appropriate state tokens:" >> analysis result.txt
+                  echo "    ```scss" >> analysis result.txt
+                  echo "    .button {" >> analysis result.txt
+                  echo "      color: var(--saf-color-interactive-primary);" >> analysis result.txt
                   echo "" >> analysis result.txt
-                  echo "      &:focus {" >> analysis_result.txt
-                  echo "        outline: var(--saf-border-width-thick) solid var(--saf-color-interactive-primary-focus);" >> analysis_result.txt
-                  echo "      }" >> analysis_result.txt
-                  echo "    }" >> analysis_result.txt
-                  echo "    ```" >> analysis_result.txt
-                  echo "" >> analysis_result.txt
+                  echo "      &:hover {" >> analysis result.txt
+                  echo "        color: var(--saf-color-interactive-primary-hover);" >> analysis result.txt
+                  echo "      }" >> analysis result.txt
+                  echo "" >> analysis result.txt
+                  echo "      &:focus {" >> analysis result.txt
+                  echo "        outline: var(--saf-border-width-thick) solid var(--saf-color-interactive-primary-focus);" >> analysis result.txt
+                  echo "      }" >> analysis result.txt
+                  echo "    }" >> analysis result.txt
+                  echo "    ```" >> analysis result.txt
+                  echo "" >> analysis result.txt
                   
                   ISSUE_COUNT=$((ISSUE_COUNT + 1))
                   WARNING_ISSUES=$((WARNING_ISSUES + NON_DESIGN_TOKENS))
@@ -455,7 +455,7 @@ jobs:
           echo '// ✅ Use Saffron design tokens' >> analysis-result.txt
           echo '.my-label {' >> analysis-result.txt
           echo '  color: var(--saf-color-background-inverse);' >> analysis-result.txt
-          echo '  background-color: var(--saf-color-interactive-on-secondary-active);' >> analysis-result.txt
+          echo '  background-color: var(--saf-color-interactive-on-secondary-active);' >> analysis_result.txt
           echo '}' >> analysis-result.txt
           echo '```' >> analysis-result.txt
           echo "" >> analysis-result.txt
@@ -471,7 +471,7 @@ jobs:
           
           echo "## 📚 Resources" >> analysis-result.txt
           echo "- [WCAG 2.1 Quick Reference](https://www.w3.org/WAI/WCAG21/quickref/)" >> analysis-result.txt
-          echo "- [Saffron Design System](https://saffrondesign.tr.com/)" >> analysis_result.txt
+          echo "- [Saffron Design System](https://saffrondesign.tr.com/)" >> analysis-result.txt
           echo "- [axe DevTools Extension](https://www.deque.com/axe/devtools/)" >> analysis_result.txt
           echo "- [Thomson Reuters Accessibility Policy](https://wiki.tr.com/display/DESIGN/Digital+Accessibility+Policy)" >> analysis_result.txt
           echo "" >> analysis_result.txt
