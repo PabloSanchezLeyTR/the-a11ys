@@ -225,11 +225,11 @@ jobs:
           echo "## 💡 Accessibility Best Practices" >> analysis-result.txt
           echo "" >> analysis-result.txt
           echo "### Quick Fixes:" >> analysis-result.txt
-          echo '```html' >> analysis-result.txt
-          echo '<!-- ✅ Button with label -->' >> analysis-result.txt
-          echo '<button aria-label="Close dialog">×</button>' >> analysis-result.txt
+          echo '```html' >> analysis_result.txt
+          echo '<!-- ✅ Button with label -->' >> analysis_result.txt
+          echo '<button aria-label="Close dialog">×</button>' >> analysis_result.txt
           echo '' >> analysis_result.txt
-          echo '<!-- ✅ Image with alt text -->' >> analysis-result.txt
+          echo '<!-- ✅ Image with alt text -->' >> analysis_result.txt
           echo '<img src="chart.png" alt="Sales increased 25% in Q4">' >> analysis_result.txt
           echo '' >> analysis_result.txt
           echo '<!-- ✅ Saffron component with ARIA -->' >> analysis_result.txt
