@@ -30,7 +30,9 @@
               "src/assets"
             ],
             "styles": [
+              "node_modules/@saffron/core-styles/dist/index.css",
               "src/styles.scss"
+              
             ],
             "scripts": []
           },
@@ -90,7 +92,9 @@
               "src/assets"
             ],
             "styles": [
+              "node_modules/@saffron/core-styles/dist/index.css",
               "src/styles.scss"
+
             ],
             "scripts": []
           }
